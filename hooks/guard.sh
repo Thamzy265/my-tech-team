@@ -15,6 +15,14 @@ hasi() { printf '%s' "$input" | grep -Eiq -- "$1"; }
 W='(^|[^A-Za-z0-9_./-])'   # start of a command word
 reason=""
 
+# `pnpm exec`, `npm run`, `npm test` and similar run another tool, so a later -g
+# is that tool's own flag (Playwright: filter tests by name), not a global
+# install. Drop only that prefix: an install behind it is still seen.
+PMOPT='(--dir|-C|--prefix|--filter|-F|--cwd)([[:space:]]+|=)[^[:space:]]+|-s|--silent|-r|--recursive'
+PMRUN='exec|x|dlx|run|run-script|t|test(:[A-Za-z0-9:_-]+)?'
+norun=$(printf '%s' "$input" | sed -E "s#${W}(npm|pnpm|yarn|bun)([[:space:]]+(${PMOPT}))*[[:space:]]+(${PMRUN})[[:space:]]+#\\1#g") || norun=$input
+hasnr() { printf '%s' "$norun" | grep -Eq -- "$1"; }
+
 # Recursive delete of an absolute, home or parent path. Temp paths are
 # removed first, so they never excuse another target in the same command.
 notmp=$input
@@ -57,13 +65,13 @@ elif has "${W}(/[^[:space:]\"']*/)?(sudo|doas)[[:space:]]"; then
 elif has "(curl|wget)[^|]*\\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da)?sh([^A-Za-z]|$)"; then
   reason="pipes a download into a shell"
 elif has "${W}brew[[:space:]]+(install|uninstall|reinstall|upgrade|tap)" \
-  || has "${W}(npm|pnpm|yarn)[[:space:]][^|;&]*(-g|--global|global[[:space:]]+add)([^A-Za-z-]|$)" \
+  || hasnr "${W}(npm|pnpm|yarn)[[:space:]][^|;&]*(-g|--global|global[[:space:]]+add)([^A-Za-z-]|$)" \
   || has "playwright[[:space:]]+install" || has "get\\.maestro\\.mobile\\.dev" \
   || has "${W}flutter[[:space:]]+upgrade" || has "${W}sdkmanager[[:space:]]"; then
   reason="installs or upgrades software on this machine"
 elif { has "${W}(pip3?|python3?[[:space:]]+-m[[:space:]]+pip)[[:space:]]+install" \
     && ! has "${W}uv[[:space:]]+pip[[:space:]]+install"; } \
-  || has "${W}bun[[:space:]][^|;&]*(-g|--global)([^A-Za-z-]|$)" \
+  || hasnr "${W}bun[[:space:]][^|;&]*(-g|--global)([^A-Za-z-]|$)" \
   || has "${W}(cargo|go|gem|pipx)[[:space:]]+install([[:space:]]|$)" \
   || has "${W}uv[[:space:]]+tool[[:space:]]+install"; then
   reason="installs software system-wide"

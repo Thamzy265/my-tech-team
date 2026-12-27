@@ -85,6 +85,19 @@ MUST_ASK = [
     "doas rm x",
     "kill -s KILL 1234",
     "kill -SIGKILL 1234",
+    # Global installs in every word order, also behind a runner or after a test run.
+    "npm -g install typescript",
+    "npm i typescript -g",
+    "pnpm --dir /srv/app add -g foo",
+    "yarn global add serve",
+    "npm exec -- npm install -g foo",
+    "pnpm exec npm install -g foo",
+    "pnpm exec playwright test -g 'x' && npm install -g foo",
+    "pnpm exec playwright test -g 'x'\nnpm i -g foo",
+    "pnpm exec playwright install chromium",
+    # The user's own working tree still asks.
+    "git checkout abc123 -- src/app.py",
+    "git checkout HEAD -- src/app.py",
 ]
 
 MUST_PASS = [
@@ -131,6 +144,21 @@ MUST_PASS = [
     "uv run pytest",
     "uvx ruff check .",
     "kill -TERM 1234",
+    # -g after a script or test runner is the runner's own flag (Playwright: filter by name).
+    'pnpm exec playwright test e2e/x.spec.ts -g "name"',
+    'pnpm exec playwright test e2e/x.spec.ts --project=chromium -g "HEAD|slow upload"',
+    "pnpm --dir /srv/app exec playwright test -g 'add item'",
+    'npm exec playwright test -- -g "name"',
+    'npm run test:e2e -- -g "name"',
+    'pnpm test:e2e -g "name"',
+    'npm test -- -g "name"',
+    'yarn run e2e -g "name"',
+    'bun run e2e -g "name"',
+    'npx playwright test -g "name"',
+    # Old code in a throwaway worktree: nothing of the user's is discarded.
+    "git worktree add --detach /tmp/old-code abc123",
+    "git -C /tmp/old-code checkout -- .",
+    "git -C /tmp/old-code restore .",
 ]
 
 
