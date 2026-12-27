@@ -98,6 +98,37 @@ MUST_ASK = [
     # The user's own working tree still asks.
     "git checkout abc123 -- src/app.py",
     "git checkout HEAD -- src/app.py",
+    # A version or quotes on the package manager don't hide a global install.
+    "npm exec npm@latest install -g foo",
+    "npm exec --yes npm@latest i --global foo",
+    "pnpm dlx npm@10 install -g foo",
+    "npx npm@latest install -g foo",
+    'npm exec -- "npm" install -g foo',
+    "pnpm playwright test -g 'x' && npm install -g foo",
+    # Options before the git subcommand don't hide it.
+    "git -C /srv/app reset --hard",
+    'git -C "/srv/my app" reset --hard',
+    "git -C '/srv/my app' reset --hard",
+    "git -C . checkout -- .",
+    "git -C ../app restore .",
+    "git -C /srv/app clean -fdx",
+    "git -C /srv/app stash drop",
+    "git -C /srv/app push --force origin main",
+    "git -C /srv/app push origin --delete feat/x",
+    "git -C /srv/app branch -D feat/x",
+    "git -C /srv/app tag -d v1",
+    "git -c core.pager=cat reset --hard",
+    "git --no-pager -C /srv/app reset --hard",
+    "git --git-dir=/srv/app/.git --work-tree /srv/app reset --hard",
+    # A temp worktree never excuses another target, or what it shares with the main repo.
+    "git -C /tmp/old-code checkout -- . && git checkout -- .",
+    "git -C /tmp/old-code reset --hard; git -C /srv/app reset --hard",
+    "git -C /tmp/../srv/app reset --hard",
+    "git -C /tmp/old-code -C /srv/app reset --hard",
+    "git -C /tmp/old-code --work-tree=/srv/app checkout -- .",
+    "git -C /tmp/old-code stash clear",
+    "git -C /tmp/old-code branch -D feat/x",
+    "git -C /tmp/old-code push --force",
 ]
 
 MUST_PASS = [
@@ -159,6 +190,22 @@ MUST_PASS = [
     "git worktree add --detach /tmp/old-code abc123",
     "git -C /tmp/old-code checkout -- .",
     "git -C /tmp/old-code restore .",
+    "git -C /tmp/old-code checkout abc123 -- src/app.py",
+    "git -C /private/tmp/claude-501/x/scratchpad/old-code checkout abc123 -- src/app.py",
+    'git -C "/var/folders/ab/T/old-code" reset --hard',
+    "git -C /tmp/old-code clean -fdx",
+    "git worktree remove --force /tmp/old-code",
+    # Harmless git commands with options before the subcommand.
+    "git -C /srv/app status",
+    "git -C /srv/app log --oneline -5",
+    "git -C /srv/app checkout feat/x",
+    "git -C /srv/app restore --staged src/app.py",
+    "git -C /srv/app push origin feat/x",
+    "git --no-pager diff",
+    # Playwright called straight from the package manager, or from the workspace root.
+    'pnpm playwright test -g "name"',
+    'yarn playwright test -g "name"',
+    'pnpm -w exec playwright test -g "name"',
 ]
 
 
