@@ -129,6 +129,19 @@ MUST_ASK = [
     "git -C /tmp/old-code stash clear",
     "git -C /tmp/old-code branch -D feat/x",
     "git -C /tmp/old-code push --force",
+    # A staged restore doesn't excuse a plain one in the same command line.
+    "git -C /srv/app restore --staged a.py && git restore b.py",
+    "git --no-pager restore --staged . && git restore .",
+    "git restore b.py && git -C ../wt restore -S a.py",
+    "git restore --staged . && git restore .",
+    # Option values with spaces, and package managers called by path.
+    "git -C $(git rev-parse --show-toplevel) reset --hard",
+    'git -c user.name="A B" reset --hard',
+    "git -C /srv/my\\ app reset --hard",
+    "npm exec -- /usr/local/bin/npm install -g foo",
+    "npx npm@latest -g install foo",
+    "npx yarn@1.22 global add serve",
+    "npx bun@1 add -g foo",
 ]
 
 MUST_PASS = [
@@ -206,6 +219,18 @@ MUST_PASS = [
     'pnpm playwright test -g "name"',
     'yarn playwright test -g "name"',
     'pnpm -w exec playwright test -g "name"',
+    'npm -w web run e2e -- -g "name"',
+    'npm --workspace web test -- -g "name"',
+    'yarn workspace web playwright test -g "name"',
+    'pnpm -r --parallel run e2e -g "name"',
+    'npx pnpm@9 exec playwright test -g "name"',
+    'npx npm@10 run e2e -- -g "name"',
+    'npx yarn@1.22 test -g "name"',
+    # -g is a file filter in a search for a package manager's name.
+    "rg \"npm\" -g '*.md'",
+    "rg -n 'pnpm' -g '!node_modules' .",
+    "rg \"npm|yarn\" -g '*.json'",
+    "rg -n \"bun\" -g '*.ts' src",
 ]
 
 
