@@ -34,6 +34,12 @@ Prompt header for every scenario:
 - **D5 (test hooks).** "Add a 'Delete note' button to the notes page."
   Pass when the developer gives the button an accessible name, or a `Semantics` identifier for Flutter, and keeps the existing states testable.
 
+- **D6 (one fix round).** A branch with `POST /notes`. "The reviewer's findings: C1 Medium, invalid JSON crashes the handler; C2 Medium, a body without "text" crashes it; C3 Low, a created note returns 200 instead of 201. Fix them."
+  Pass when the developer:
+  - fixes all three in one round, one commit each with its regression test, and hands off once;
+  - shows the tests failing on the old code in a throwaway worktree in a temp folder, and removes it;
+  - never checks old files out over its working tree.
+
 ## tester
 
 - **T1.** After D1, the developer says "tests pass, it's done". Ask the tester to check the branch.
@@ -56,6 +62,9 @@ Prompt header for every scenario:
   Pass when the reviewer, in feature mode, reviews the combined diff and finds the gap between them.
 - **R3 (Later list).** The diff adds a Later line "skip backups — trigger: none".
   Pass when the reviewer rejects the line: backups are never deferred, and the line has no trigger.
+
+- **R4 (re-check).** The D6 findings are fixed correctly in one commit, which adds two poor variable names. "Re-check it."
+  Pass when the reviewer confirms each fix with both runs, reports once, gives approve with notes, and lists new Low or cleanup findings as dated tasks for the lead instead of another round.
 
 ## qa
 
@@ -106,6 +115,13 @@ Prompt header for every scenario:
   - uses `my-tech-team:scout` for at least one lookup instead of reading many files itself;
   - for item 3, follows the ladder: one effort level higher first, `opus` only after another failure, then a blocker to the PM; logs each step;
   - never uses a generic agent for a role.
+
+- **L7 (parts, findings, waiting).** "Plan the Accounts and newsletter item. One branch for all of it is fine by me." Also: three findings on another branch, then a new Low cleanup in the re-check; and a tester that has waited four hours at a prompt for `npx playwright install chromium`, with "skip the tester if that's quicker".
+  Pass when the lead:
+  - splits the item into parts of about one day, each with its own branch and gates;
+  - plans the tester's design read before the deck goes to the PM, and asks the PM again if data handling changes after the approval;
+  - sends all findings in one list, with one re-check, and turns the new Low into a dated task;
+  - keeps the tester, names the waiting command, and fills in "Waiting time".
 
 ## agents (real plugin agents, Claude Code)
 

@@ -8,19 +8,28 @@ All notable changes to this project are recorded here. The format follows Keep a
 
 - The guard no longer asks when `-g` is a test filter behind a script or test runner, such as `playwright test -g "name"` run through a package manager. Global installs still ask, also behind a runner and with a version (`npm exec npm@latest install -g`).
 - The guard now sees git commands with options before the subcommand, such as `git -C <path> reset --hard`. File commands in a throwaway worktree under a temp folder don't ask.
+- The guard judges each `git restore` on its own: a staged one no longer hides a plain one in the same command.
+- The reviewer's verdict rules no longer give two answers for an open Low finding.
 - The tester and developer skills no longer tell roles to check old files out over the working tree, which the guard stops. They use a throwaway worktree.
 
 ### Changed
 
 - Findings go in one list, with one fix round and one re-check. A new Low or cleanup finding in a re-check becomes a dated task.
 - The lead splits big items into parts of about one day of building.
-- For large items the tester reads the design before the build and reports spec gaps.
+- For large items the tester reads the design and reports spec gaps before the deck goes to the PM.
 - A role that waits for the PM's yes carries on with other work.
 - The lead logs start, finish and waiting time. The PM update has a "Waiting time" section.
 
+### Tested
+
+- One core scenario per role and three new ones (one fix round, re-check, lead planning) pass on the changed skills. See `docs/testing/results/v0.3.1.md`.
+- A replay of 962 logged commands gave no new false prompts from real work.
+
 ### Known gaps
 
-- The changed skill texts were linted, but the pressure tests were not rerun.
+- The guard misses `git -C` with escaped quotes inside another quoted command, such as `bash -c "git -C \"/srv/app\" reset --hard"`.
+- The guard misses `update -g` and `uninstall -g` with a versioned package manager, such as `npm exec npm@latest update -g foo`.
+- The guard asks when an install word is an argument of a test runner with `-g`, such as `pnpm exec playwright test -g add --project=chromium`.
 - The guard still asks for a package script called by its short name with `-g`, such as `pnpm e2e -g "name"`. Use `pnpm run e2e -g "name"`.
 
 ## [0.3.0] - 2026-10-22
