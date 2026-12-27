@@ -81,7 +81,7 @@ For each endpoint the UI calls, trace the call to the handler that serves it on 
 - **Block:** any of these:
   - any merge-blocker from `references/security.md` (Critical or High, leaked secret, missing authorisation, personal data or secrets in logs, URLs or analytics, and the rest of that list);
   - any other open High finding, and any open Medium finding with no dated task: correctness, design, security or privacy;
-  - any open finding, whatever its severity, that breaks a never-deferred rule (for example an outbound call with no timeout, an irreversible migration, or missing UI states the spec requires);
+  - any open finding, whatever its severity, that breaks a never-deferred rule (for example an outbound call with no timeout, an irreversible migration, or missing UI states the spec requires). "Tests" here means work with no tests, or a fix with no regression test; one missing edge case in a tested change is a Low or cleanup finding;
   - a correctness, security or privacy finding marked `skipped` without a PM decision in `docs/status.md`;
   - failing checks;
   - an invalid Later line.

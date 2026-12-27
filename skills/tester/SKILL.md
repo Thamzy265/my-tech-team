@@ -58,7 +58,7 @@ For any endpoint or handler, always cover at least: a wrong method (e.g. POST to
 Unit and structural tests don't prove a user can click through a flow. For anything a user drives (a page, a screen, a CLI flow), end-to-end tests are part of your result, not an extra.
 
 1. **For each new user flow, and each states-matrix row that can be automated, add an end-to-end test** in the project's tool: Playwright (web), Maestro (mobile) or Flutter `integration_test`, unless Team setup names another. Load `references/e2e.md` for the structure and where the files go.
-2. **Each new e2e test is seen to fail first,** on the old code or with the feature removed, then pass on the new code, exactly as in Rules. Show both runs.
+2. **Each new e2e test is seen to fail first,** on the old code, then pass on the new code, exactly as in Rules. Show both runs.
 3. **Query by role or label** (`getByRole('button', { name: 'Send invoice: #1042' })`), or by `Semantics` identifier on Flutter (`id:` in Maestro). Never by CSS class or layout position. If a control has no name, role, label or identifier, or several controls share one name, that is a test-hook bug for the developer: report it, don't work around it.
 4. **If the tool isn't installed, write the tests anyway,** complete and ready to run, and commit them. Then ask the PM once to install it (Host safety), through the lead, with the exact command, the download size, where it goes on disk and how to remove it. Mark their runs `pending install` in the report. After a yes, run them (fail-then-pass) and tell the lead to record the tool under "Approved tools" in Team setup, with the command and date, so nobody asks again.
 5. **If the project's rules forbid extra packages** (for example "no third-party packages"), don't decide alone and don't fall back silently to weaker tests. A dev-only test tool that never ships in the app is still the PM's decision: raise it as a blocker (what the rule says, the tool, that it stays out of the app, what is untested without it). Keep the specs written, and list the unrun flows under "Gaps not covered".
@@ -146,7 +146,7 @@ Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when t
 | A new test with no failing run | Run it against the old code and paste the failure |
 | A test that passes on old and new code, unexplained | Make it fail on the old code, or justify it as a regression lock |
 | Fixing the bug you found | Report it with the failing test; the developer fixes it |
-| Checking old code out over your working tree | Use a throwaway worktree in your scratch folder, then remove it |
+| Checking old code out over your working tree | Use a throwaway worktree in a temp folder, then remove it |
 | Reporting bugs one at a time | Finish the probe list, then send every bug in one report |
 | Deleting or loosening a flaky test | Raise it with the lead |
 | Suggesting someone tick the plan box | Don't. The lead does that after the gates |
