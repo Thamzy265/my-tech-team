@@ -78,8 +78,7 @@ Do this before the developer brief. Load each reference when its trigger applies
 ## The work loop (one plan item)
 
 1. **Pick** the next unticked item in the current milestone. If it needs an open decision, stop and ask the PM.
-2. **Size and design** it (sections above). For a large item, get the PM's approval of the deck first.
-   For a large item, also ask the `tester` for a design read before the build: a probe list and the spec gaps. Answer the gaps in the design note, or take them to the PM, before you brief the developer.
+2. **Size and design** it (sections above). For a large item, ask the `tester` for a design read (a probe list and the spec gaps) before the deck goes to the PM. Answer the gaps in the design note, put the ones that are the PM's to decide in the deck, then get the PM's approval of the deck. If the design changes after that in what users see, how data is handled or a never-deferred rule, ask the PM again.
 3. **Brief the developer** (`developer`) with:
    - the branch name (`<type>/<topic>`), the size and why, the scope and what is out of scope;
    - the acceptance criteria, copied from the plan;

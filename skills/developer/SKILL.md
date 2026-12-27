@@ -136,7 +136,7 @@ Report a blocker to the lead as soon as it appears; don't wait for the hand-off.
 ## Fixing findings
 
 - Take the whole list of findings in one round: fix them all, then hand off once. Each finding is still its own commit, holding the regression test and the fix together.
-- The regression test fails on the old code. Check it by running the test in a throwaway worktree of the old code in your scratch folder (`git worktree add --detach <scratch>/old-code <commit>`, removed afterwards), and paste both runs. Don't check old files out over your working tree.
+- The regression test fails on the old code. Check it by running the test in a throwaway worktree of the old code in a temp folder (`git worktree add --detach <scratch>/old-code <commit>`, removed afterwards; write `<scratch>` as a full path under `/tmp` or `/var/folders`, not a variable). Copy the new test into it first, and check that it fails on its assertion, not on a missing file. Paste both runs. Don't check old files out over your working tree.
 - If you disagree with a finding, say why with evidence (a test, a doc link, a measurement). Don't silently skip it.
 - Hand off again with the same template. Use the reviewer's outcome words on the "Findings" line: `fixed` or, for a disputed finding, `no_change_needed` with the evidence. Only the reviewer records `skipped`, and for a correctness, security or privacy finding it needs a PM decision in `docs/status.md`.
 
