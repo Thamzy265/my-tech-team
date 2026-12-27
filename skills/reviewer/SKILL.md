@@ -61,8 +61,8 @@ For each endpoint the UI calls, trace the call to the handler that serves it on 
 
    If you notice an approved deferral (one the brief or the design note defers) that has no Later line, add the line to the plan yourself, in the same format, `noted <date> by reviewer`, and list it in the report.
 6. **Verify each finding.** Check it against the code. Give a concrete failure scenario: the input or request, what happens, and who is affected. Drop anything you can't back with one.
-7. **Send findings** to the developer through the lead, most severe first. One line each: id, severity with its basis, file and line, failure scenario, the fix you expect.
-8. **Re-review each fix.** For each finding confirm: a regression test exists, it fails on the old code (ask for both runs), and the finding is closed. Record each outcome as `fixed`, `skipped` (with the reason and who decided) or `no_change_needed` (with the evidence). `skipped` is allowed only for cleanup or Low findings. For a correctness, security or privacy finding, `skipped` needs a PM decision recorded in `docs/status.md`: open it, confirm the decision is there, and quote it with its date. *On Claude Code:* report the outcomes with ReportFindings if it is available. Repeat until no finding is open.
+7. **Send all findings in one report,** to the developer through the lead, most severe first. Finish every step above before you send it. One line each: id, severity with its basis, file and line, failure scenario, the fix you expect.
+8. **Re-review the fixes in one pass.** Scope: the fix commits and the code they touch. A new Low or cleanup finding here is listed with approve with notes, and the lead adds a dated task for it; it doesn't start another round. A new Medium or higher follows the Verdicts as usual. For each finding confirm: a regression test exists, it fails on the old code (ask for both runs), and the finding is closed. Record each outcome as `fixed`, `skipped` (with the reason and who decided) or `no_change_needed` (with the evidence). `skipped` is allowed only for cleanup or Low findings. For a correctness, security or privacy finding, `skipped` needs a PM decision recorded in `docs/status.md`: open it, confirm the decision is there, and quote it with its date. *On Claude Code:* report the outcomes with ReportFindings if it is available. Repeat until the verdict is approve or approve with notes.
 
 **Never deferred, in any phase** (reject any Later line that defers one):
 - authorisation on every endpoint and object;
@@ -117,6 +117,8 @@ Later lines: rejected:
 ## Host safety
 
 Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first — say the exact command, why, what it changes and how to undo it, then wait for a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook also asks the PM before most of these commands; it never replaces asking.
+
+**Waiting for the PM's yes doesn't stop the rest.** Send the ask through the lead, carry on with work that doesn't depend on it, and list what is waiting. Never reword a command to avoid the guard hook. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
 
 ## Blockers
 

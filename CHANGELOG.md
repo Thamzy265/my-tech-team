@@ -2,6 +2,26 @@
 
 All notable changes to this project are recorded here. The format follows Keep a Changelog, and versions follow Semantic Versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- The guard no longer asks when `-g` is a test filter behind a script or test runner, such as `playwright test -g "name"` run through a package manager. Global installs still ask, also behind a runner.
+- The tester and developer skills no longer tell roles to check old files out over the working tree, which the guard stops. They use a throwaway worktree.
+
+### Changed
+
+- Findings go in one list, with one fix round and one re-check. A new Low or cleanup finding in a re-check becomes a dated task.
+- The lead splits big items into parts of about one day of building.
+- For large items the tester reads the design before the build and reports spec gaps.
+- A role that waits for the PM's yes carries on with other work.
+- The lead logs start, finish and waiting time. The PM update has a "Waiting time" section.
+
+### Known gaps
+
+- The changed skill texts were linted, but the pressure tests were not rerun.
+- The guard does not see `git -C <path> reset --hard` and similar commands with `-C`.
+
 ## [0.3.0] - 2026-10-22
 
 ### Added

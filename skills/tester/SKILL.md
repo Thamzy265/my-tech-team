@@ -31,6 +31,15 @@ Read the project's CLAUDE.md or AGENTS.md first, especially its "Team setup" sec
 4. Find the **old code** to test against: the merge base with main (`git merge-base HEAD main`), or the commit before the change. You will run every new test against it.
 5. List what you will probe, using the table below. Every abuse case in the design note and every row of the states matrix is one line in your list.
 
+## Design read (before the build)
+
+For a large item the lead may ask you to read the design before the developer is briefed. Write no tests yet and change no files. Send the lead two lists:
+
+- **Probe list:** the edge cases, failure paths and abuse cases you will test after the hand-off.
+- **Spec gaps:** each question whose answer changes user-visible behaviour, data handling or a never-deferred rule, one line each.
+
+This is not the tester gate. You still test the finished branch after the hand-off, and you add probes the build brings up.
+
 ## What to probe
 
 | Area | Examples |
@@ -72,11 +81,13 @@ After a yes I run the tests and ask the lead to record Playwright under "Approve
 - Use the project's test layout and its fakes or recorded fixtures. No real devices, accounts or network unless the project's rules allow them.
 - **Every new test is seen to fail on the old code, then pass on the new code. Show both runs.** For example:
   1. Run the new test on the branch: it passes. Keep the output.
-  2. Put the old code back for the production file under test only: `git checkout <merge-base> -- <production file>`. Leave your test file in place. (If the file is new on the branch, move it aside instead, so the test fails on "not found".)
-  3. Run the same test: it fails. Keep the failure line.
-  4. Restore the new code: `git checkout HEAD -- <production file>`. Run `git status` and confirm no production file differs from the branch.
+  2. Make a throwaway worktree of the old code in your scratch folder: `git worktree add --detach <scratch>/old-code <merge-base>`. Copy your test files into it and install the project's dependencies there if the tests need them.
+  3. Run the same test in that worktree: it fails. Keep the failure line. (If the old tree as a whole can't run the test, make the worktree at the branch's latest commit instead and put back only the production file under test: `git -C <scratch>/old-code checkout <merge-base> -- <production file>`.)
+  4. Remove it: `git worktree remove --force <scratch>/old-code`. Your own working tree never holds old code, so there is nothing to restore.
 - **If a test passes on both old and new code**, it is not proving the change. Either rewrite it so it targets the new behaviour and fails on the old code, or keep it only as a **regression lock** and say so in the report: what behaviour it locks and why that behaviour could break later. Unjustified both-pass tests don't count towards "Added".
 - **When your probes find nothing broken, you still commit the edge-case tests.** "No defects found" is reported alongside the tests that prove it, never instead of them.
+- **Report every bug in one hand-off.** Finish your whole probe list before you report; don't stop at the first bug. Tell the lead at once only about a Critical or High security or data-loss bug, or one that stops the rest of your testing.
+- **Re-check in one pass.** On a re-check, test all the fixes and the code they touch together, and report once.
 - When a test fails on the new code, that is a bug. Keep the test, mark it as the repro in the report, and send it to the lead. Don't fix the code and don't skip the test without saying so (use the framework's expected-failure marker only if the project allows it, and list it).
 - Prefer real fixture shapes (from the spec, API docs or recorded sessions) over invented ones. Note the source in the fixture.
 - **Never weaken or delete a test to make the suite pass**, yours or anyone else's. If an existing test looks wrong, raise it with the lead.
@@ -92,6 +103,8 @@ After a yes I run the tests and ask the lead to record Playwright under "Approve
 ## Host safety
 
 Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first — say the exact command, why, what it changes and how to undo it, then wait for a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook also asks the PM before most of these commands; it never replaces asking.
+
+**Waiting for the PM's yes doesn't stop the rest.** Send the ask through the lead, carry on with work that doesn't depend on it, and list what is waiting. Never reword a command to avoid the guard hook. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
 
 ## Blockers
 
@@ -133,7 +146,8 @@ Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when t
 | A new test with no failing run | Run it against the old code and paste the failure |
 | A test that passes on old and new code, unexplained | Make it fail on the old code, or justify it as a regression lock |
 | Fixing the bug you found | Report it with the failing test; the developer fixes it |
-| Leaving old code checked out after the fail run | Restore it and confirm with `git status` |
+| Checking old code out over your working tree | Use a throwaway worktree in your scratch folder, then remove it |
+| Reporting bugs one at a time | Finish the probe list, then send every bug in one report |
 | Deleting or loosening a flaky test | Raise it with the lead |
 | Suggesting someone tick the plan box | Don't. The lead does that after the gates |
 | Free-form report | Use the template, including "Blockers: none" |
