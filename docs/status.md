@@ -3,10 +3,18 @@
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
 - Stage: build and test. Design: `docs/design/v0.4.0.md`
-- Gates: developer: skill text done, tools done, guard in fix round 1 · tester: tools and behaviour pass, guard failed at 21f080c · reviewer open · QA open · PM merge waiting
+- Gates: developer: skill text done, tools done, guard fix round 1 done · tester: tools and behaviour pass, guard re-check open at 77c5801 · reviewer open · QA open · PM merge waiting
 - Failed rounds: tools 1, skill text 1, guard 1
 - Waiting for the PM: nothing until the gates pass
-- Next: merge the guard fixes and re-check them, then the review of the whole branch
+- Next: the tester re-checks the guard, then the review of the whole branch
+
+## 2026-12-30 — v0.4.0 guard — fix round 1
+- Changed: G1 to G15 fixed and merged (77c5801). The tester's repros are unchanged. After the merge, `scripts/check.sh` passed; the developer's run had 203 passing tests and 2 expected failures (G16, G17)
+- Developer evidence: 700 cases gave the right answer under mawk, gawk and BusyBox. 24,000 fuzz runs missed one command, a disguised spelling (accepted limit)
+- New accepted limits: `/usr/bin/pip install` by its full path is missed, as before; `source .venv/bin/activate` followed by `;` or a new line before pip is still refused; 240 KB of only backslashes took 7.4 s of the 10 s timeout
+- Open findings: G16 and G17 (low), deferred to 2027-01-31. Tester re-check open
+- Not covered: a live Claude Code session
+- Blockers: none
 
 ## 2026-12-30 — v0.4.0 guard — tester report
 - Changed: 24 tests added on `feat/v0.4.0-guard-tests` (c8ec87f); 17 are repros of open bugs. Nothing returned `allow`, and who runs a command can't be faked from the command text
