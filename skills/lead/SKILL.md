@@ -56,6 +56,8 @@ Each milestone goes through every stage, in small batches. The next milestone st
 - **Small:** one module, with no new data store, external integration, trust boundary or personal data field.
 - **Large:** anything else. If you are unsure, it is large.
 
+**Split big items into parts.** Aim for parts of about one day of building, each with its own branch, gates and pull request. If a part covers more than one of these, split it or say in the status log why not: a data change, a background job, an API, a set of screens.
+
 Write the size and the reason in the brief and the status log. A small item skips the design note, the privacy screen and the deck. **Gates never change with size.** Every item passes developer → tester → reviewer → QA → PM merge approval. A gate that truly does not apply is logged as `n/a — <reason>` in the status log and the PM update. Anything a user can run (an endpoint, a command, a screen, an email) has a real flow, so QA always applies to it.
 
 ## Design (large items and UI items)
@@ -76,7 +78,7 @@ Do this before the developer brief. Load each reference when its trigger applies
 ## The work loop (one plan item)
 
 1. **Pick** the next unticked item in the current milestone. If it needs an open decision, stop and ask the PM.
-2. **Size and design** it (sections above). For a large item, get the PM's approval of the deck first.
+2. **Size and design** it (sections above). For a large item, ask the `tester` for a design read (a probe list and the spec gaps) before the deck goes to the PM. Answer the gaps in the design note, put the ones that are the PM's to decide in the deck, then get the PM's approval of the deck. If the design changes after that in what users see, how data is handled or a never-deferred rule, ask the PM again.
 3. **Brief the developer** (`developer`) with:
    - the branch name (`<type>/<topic>`), the size and why, the scope and what is out of scope;
    - the acceptance criteria, copied from the plan;
@@ -85,6 +87,8 @@ Do this before the developer brief. Load each reference when its trigger applies
    The developer works test-first and commits each test with the code it drives; the failing run goes in the hand-off. Don't ask for test-only commits from the developer.
 4. **Brief the tester** (`tester`) on the same branch once the developer hands off. Link the design note's abuse cases and the UI states matrix.
 5. **Brief the reviewer** (`reviewer`) in `Mode: branch`. The developer fixes findings; the reviewer re-checks until the verdict is approve or approve with notes. A Block stays a Block until it is fixed or the PM accepts the risk.
+   - **One list, one round.** Send the developer every open finding together, and ask for one re-check of all the fixes. Don't pass findings on one at a time.
+   - **New Low or cleanup finding in a re-check:** add a dated task to the plan (finding id, owner, due date) instead of starting another round. Anything on the never-deferred list is fixed before the merge, whatever its severity. Medium or higher follows the reviewer's verdict as usual.
    - **Medium security finding:** the reviewer approves it with notes only with a dated plan task. You add that task to `docs/PLAN.md` (finding id, owner, due date) and tell the reviewer the task line.
    - **A correctness, security or privacy finding marked `skipped`** needs a PM decision recorded in `docs/status.md`. You never decide a skip yourself; take it to the PM.
 6. **Brief QA** (`qa`) with the acceptance criteria and the developer's "How to verify" draft. QA automates first and brings screenshot and video evidence: for each criterion, automated or manual and why, one screenshot per key state, one video per new user flow. It runs the real flow and the accessibility and privacy checks that apply, and writes PM steps only for the needs-PM list (a real device, the PM's accounts, the PM's IDE or debugger, trust or permission dialogs, payments or real emails, subjective sign-off). Send any spec question QA raises to the PM as a decision, not as a check step.
@@ -212,6 +216,8 @@ Log **every role's report** (developer, tester, reviewer, QA and marketer), ever
 - Blockers: Developer <...> · Tester <...> · Reviewer <...> · QA <...> · Marketer <...> · Lead <...>
 ```
 
+**Log waiting time.** On each hand-off, add one line to the entry: `- Time: <role> started <time>, finished <time>, waited <duration> for <what, or "nothing">`. Use times from the session or from git; write "not known" rather than a guess. When you brief a role, note the start. If a role has been silent for much longer than its work should take, check whether it has stopped or is waiting for a permission prompt, and tell the PM which command is waiting.
+
 ## Escalate to the PM
 
 Don't decide these alone:
@@ -238,6 +244,8 @@ Use `references/pm-update.md` for every update, and `references/check-steps.md` 
 ## Host safety
 
 Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first — say the exact command, why, what it changes and how to undo it, then wait for a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook also asks the PM before most of these commands; it never replaces asking.
+
+**Waiting for the PM's yes doesn't stop the rest.** Put the ask to the PM, carry on with work that doesn't depend on it, and list what is waiting. Never reword a command to avoid the guard hook. If the guard stops a command that isn't risky, tell the PM and log it, so the guard gets fixed.
 
 ## Blockers
 
@@ -280,6 +288,9 @@ Then give the chat summary the PM asked for, after the deck path.
 | Choosing the lawful basis yourself | Leave it to the PM, with options |
 | Letting a deferral in without a trigger | No trigger, no line |
 | Marking a feature done before the feature review | Feature review on `<base>..main` first |
+| Passing findings to the developer one at a time | One list, one fix round, one re-check |
+| A part that takes a week | Split it: about one day of building per part |
+| Work idle and nobody noticed | Log start, finish and waiting time; check on a silent role |
 | Free-form PM update | Use `references/pm-update.md`, with all six roles |
 | Jargon in PM updates | Say what it means for the user |
 | QA's automated passes buried in "In progress", or "How you can check it: none" | "What we checked" with each criterion, its evidence link and the video |

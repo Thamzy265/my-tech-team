@@ -65,6 +65,10 @@ Health: **on track** means nothing is blocked and no open findings are older tha
 
 - <decision or action>, with options and my recommendation
 
+**Waiting time**
+
+- <role> waited <duration> for <what> — or "none"
+
 **Risks**
 
 - <risk> — <mitigation>

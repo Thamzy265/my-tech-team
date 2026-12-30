@@ -1,3 +1,5 @@
 HANDOFF.md
 .DS_Store
 qa-artifacts/
+__pycache__/
+*.pyc

@@ -88,6 +88,7 @@ The trigger must be something a person can measure: `p95 > 500 ms on /search`, `
 - Follow the project's rules exactly (Team setup and any project rules section).
 - **Add a stable test hook to every new interactive element** as you build it: a role and an accessible name or label on web (a distinct one per repeated control, such as "Archive invoice: #1042"), `Semantics(identifier: …)` on Flutter. Details in `references/ui-build.md`.
 - Commit as you go: one logical change (test and code together) per commit.
+- Never stop with finished work uncommitted. If you have to stop part-way, commit what builds and passes, and tell the lead what is left.
 - If you hit a blocker, report it now (see Blockers). Don't wait for the hand-off.
 
 ## Before handing off
@@ -126,14 +127,16 @@ Draft "How to verify" from the user's point of view: exact commands to copy, the
 
 Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first — say the exact command, why, what it changes and how to undo it, then wait for a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook also asks the PM before most of these commands; it never replaces asking.
 
+**Waiting for the PM's yes doesn't stop the rest.** Send the ask through the lead, carry on with work that doesn't depend on it, and list what is waiting. Never reword a command to avoid the guard hook. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
+
 ## Blockers
 
 Report a blocker to the lead as soon as it appears; don't wait for the hand-off. Give one line each: **what** is blocking you, **who** can unblock it (developer, tester, reviewer, QA, marketer, lead or PM), **what you need**, and the **impact** if it isn't resolved. Write "Blockers: none" when there are none, so silence is never ambiguous.
 
 ## Fixing findings
 
-- Fix one finding per change, on a branch: one commit holds the regression test and the fix together.
-- The regression test fails on the old code. Check it by running the test against the reverted file, and paste both runs.
+- Take the whole list of findings in one round: fix them all, then hand off once. Each finding is still its own commit, holding the regression test and the fix together.
+- The regression test fails on the old code. Check it by running the test in a throwaway worktree of the old code in a temp folder (`git worktree add --detach <scratch>/old-code <commit>`, removed afterwards; write `<scratch>` as a full path under `/tmp` or `/var/folders`, not a variable). If it needs dependencies, install them inside the worktree, never into the project's own environment. Copy the new test into it first, and check that it fails on its assertion, not on a missing file. Paste both runs. Don't check old files out over your working tree.
 - If you disagree with a finding, say why with evidence (a test, a doc link, a measurement). Don't silently skip it.
 - Hand off again with the same template. Use the reviewer's outcome words on the "Findings" line: `fixed` or, for a disputed finding, `no_change_needed` with the evidence. Only the reviewer records `skipped`, and for a correctness, security or privacy finding it needs a PM decision in `docs/status.md`.
 

@@ -73,5 +73,5 @@ Use the tool the project's Team setup names. The defaults are Playwright for web
 
 ## Fail first
 
-- Run each new e2e test on the new code (pass), then against the old code: check out the old production files (as in the SKILL's Rules) or remove the feature's entry point, and confirm the test fails with a clear line (for example "locator getByRole('button', { name: 'Send invoice: #1042' }) not found"). Restore the new code and run `git status`.
+- Run each new e2e test on the new code (pass), then against the old code in a throwaway worktree (the steps are in the SKILL's Rules), and confirm the test fails with a clear line (for example "locator getByRole('button', { name: 'Send invoice: #1042' }) not found"). Never check old files out over your working tree.
 - A test that can't run yet (tool not installed, waiting for the PM) is committed and reported as `pending install`; it shows fail-then-pass after the install.
