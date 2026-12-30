@@ -95,13 +95,15 @@ QA claim check: pending — the draft does not go to the PM yet.
 
 ## Host safety
 
-Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first — say the exact command, why, what it changes and how to undo it, then wait for a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook also asks the PM before most of these commands; it never replaces asking.
+Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first, through the lead — say the exact command, why, what it changes and how to undo it, and never run it without a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook refuses most of these commands from a role agent at once; it never replaces asking.
 
-**Waiting for the PM's yes doesn't stop the rest.** Send the ask through the lead, carry on with work that doesn't depend on it, and list what is waiting. Never reword a command to avoid the guard hook. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
+**A refusal doesn't stop the rest.** Use the safe alternative the guard gives. If none fits, send the ask to the lead, carry on with work that doesn't depend on it, and list what is waiting. The lead asks the PM and, after a yes, runs that exact command. Never reword a command to get past the guard. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
 
 ## Blockers
 
 Report a blocker to the lead as soon as it appears; don't wait for the hand-off. Give one line each: **what** is blocking you, **who** can unblock it (developer, tester, reviewer, QA, marketer, lead or PM), **what you need**, and the **impact** if it isn't resolved. Write "Blockers: none" when there are none, so silence is never ambiguous.
+
+**Never wait for the PM.** Return each question to the lead with 2 to 4 options and your recommendation, and carry on with work that doesn't depend on it.
 
 ## Report (to the lead, who logs it in `docs/status.md`)
 
@@ -114,6 +116,26 @@ Claims table: <path#claims | n/a — research> (<n> claims, sent to QA: yes/no)
 QA claim check: <pending | n verified, n reworded, n removed | n/a — research>
 Privacy items for the PM: <none | list>
 Blockers: <none | what — who can unblock — what I need — impact>
+```
+
+**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+
+- `result`: `pass` when the job is finished and the claim check is not pending; `blocked` while you wait for QA, the voice file or evidence; `fail` when a claim QA rejected is still in the draft.
+- `branch` is the one the lead named. `commit` is `null`: you have no build.
+
+```json
+{
+  "report": 1,
+  "role": "marketer",
+  "item": "Launch 2.3",
+  "branch": "docs/launch-2.3",
+  "commit": null,
+  "result": "blocked",
+  "findings": [],
+  "evidence": ["docs/marketing/launches/2.3.md#claims"],
+  "blockers": [{"what": "Claim check pending", "who": "qa", "need": "Verdicts for 1 claim", "impact": "The draft can't go to the PM"}],
+  "questions": [{"question": "What leads the post?", "options": ["PDF export", "Time saved"], "recommendation": "PDF export"}]
+}
 ```
 
 ## Common mistakes
@@ -129,4 +151,3 @@ Blockers: <none | what — who can unblock — what I need — impact>
 | Handing the draft to the PM before QA's claim check | Send it to QA first; it goes on only when `QA claim check:` is not pending and every reword/remove is reworked |
 | Publishing "just a draft" to social media | Never publish |
 | A launch screenshot showing a real email, token or customer record | Use only QA's committed screenshots with synthetic data; ask QA for a clean one |
-| Free-form report | Use the template, including "Blockers: none" |
