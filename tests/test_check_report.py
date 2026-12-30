@@ -1,0 +1,306 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "skills" / "lead" / "scripts" / "check_report.py"
+GIT_ENV = dict(
+    os.environ,
+    GIT_CONFIG_GLOBAL=os.devnull,
+    GIT_CONFIG_NOSYSTEM="1",
+    GIT_AUTHOR_NAME="t",
+    GIT_AUTHOR_EMAIL="t@example.test",
+    GIT_COMMITTER_NAME="t",
+    GIT_COMMITTER_EMAIL="t@example.test",
+)
+
+
+def report(**changes):
+    data = {
+        "report": 1,
+        "role": "reviewer",
+        "item": "M4.2 invoice filter",
+        "branch": "feat/invoice-filter",
+        "commit": "9f3c2ab",
+        "result": "pass",
+        "findings": [],
+        "evidence": ["docs/qa/M4.md#1"],
+        "blockers": [],
+        "questions": [],
+    }
+    data.update(changes)
+    return data
+
+
+def finding(severity="medium", status="open"):
+    return {"id": "C1", "severity": severity, "status": status, "summary": "Bad date crashes"}
+
+
+def markdown(data):
+    text = data if isinstance(data, str) else json.dumps(data, indent=2)
+    return "Verdict: fine\n\n```json\n" + text + "\n```\n"
+
+
+def run(text, *args):
+    if isinstance(text, str):
+        text = text.encode()
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "-"] + list(args),
+        input=text, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=GIT_ENV,
+    )
+    out = proc.stdout.decode() + proc.stderr.decode()
+    return proc.returncode, out
+
+
+class FormatTest(unittest.TestCase):
+    def check(self, text, code, needle=""):
+        rc, out = run(text)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(rc, code, out)
+        self.assertIn(needle, out)
+        return out
+
+    def test_valid_markdown_pass(self):
+        self.check(markdown(report()), 0)
+
+    def test_valid_plain_json(self):
+        self.check(json.dumps(report()), 0)
+
+    def test_reads_a_file_argument(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "r.md"
+            path.write_text(markdown(report()))
+            proc = subprocess.run([sys.executable, str(SCRIPT), str(path)],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_missing_file(self):
+        proc = subprocess.run([sys.executable, str(SCRIPT), "/nonexistent/r.md"],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        self.assertEqual(proc.returncode, 2)
+        self.assertNotIn(b"Traceback", proc.stderr)
+
+    def test_fail_and_blocked_exit_1(self):
+        self.check(markdown(report(result="fail", findings=[finding()])), 1, "fail")
+        self.check(markdown(report(result="blocked")), 1, "blocked")
+
+    def test_no_block(self):
+        self.check("Tests pass, all good.\n", 2, "no report block")
+
+    def test_other_json_blocks_are_ignored(self):
+        self.check("```json\n{\"a\": 1}\n```\n" + markdown(report()), 0)
+
+    def test_two_report_blocks(self):
+        text = markdown(report()) + markdown(report(result="fail"))
+        self.check(text, 2, "more than one report block")
+
+    def test_report_quoted_inside_an_outer_fence_is_not_a_block(self):
+        self.check("````markdown\n" + markdown(report()) + "````\n", 2, "no report block")
+
+    def test_broken_report_json(self):
+        self.check(markdown('{"report": 1,'), 2, "not valid JSON")
+
+    def test_broken_second_report_is_not_ignored(self):
+        self.check(markdown(report()) + markdown('{"report": 1, "result": "fail",}'), 2)
+
+    def test_unclosed_fence(self):
+        self.check("```json\n" + json.dumps(report()), 2, "not closed")
+
+    def test_duplicate_key(self):
+        text = json.dumps(report())[:-1] + ', "result": "fail"}'
+        self.check(markdown(text), 2, "duplicate key")
+
+    def test_one_line_per_problem(self):
+        data = report(role="boss", result="ok")
+        del data["evidence"]
+        out = self.check(markdown(data), 2)
+        lines = out.strip().splitlines()
+        self.assertEqual(len(lines), 3, out)
+
+    def test_each_field_is_checked(self):
+        bad = {
+            "report": True, "role": "lead", "item": "", "branch": 3, "commit": "zzz",
+            "result": "PASS", "findings": {}, "evidence": [1], "blockers": [{"what": "x"}],
+            "questions": [{"question": "q?", "options": ["one"], "recommendation": "one"}],
+        }
+        for key, value in bad.items():
+            with self.subTest(key=key):
+                self.check(markdown(report(**{key: value})), 2, key)
+            with self.subTest(missing=key):
+                data = report()
+                del data[key]
+                self.check(markdown(data), 2, key)
+
+    def test_bad_finding_values(self):
+        for bad in (finding("blocker"), finding(status="wontfix"), "C1", {"id": "C1"},
+                    dict(finding(), severity=["high"])):
+            with self.subTest(bad=bad):
+                self.check(markdown(report(result="fail", findings=[bad])), 2, "findings[0]")
+
+    def test_pass_with_open_medium_or_higher_is_invalid(self):
+        for severity in ("critical", "high", "medium"):
+            with self.subTest(severity=severity):
+                self.check(markdown(report(findings=[finding(severity)])), 2, "open")
+
+    def test_pass_with_low_or_closed_findings(self):
+        findings = [finding("low"), finding("high", "fixed"), finding("medium", "accepted")]
+        self.check(markdown(report(findings=findings)), 0)
+
+    def test_commit_values(self):
+        for bad in ("abc123", "a" * 41, "--upload-pack=x", "-9f3c2ab", "9f3c2ab\n", "HEAD"):
+            with self.subTest(bad=bad):
+                self.check(markdown(report(commit=bad)), 2, "commit")
+
+    def test_null_commit_only_for_roles_with_a_no_code_job(self):
+        for role, code in (("marketer", 0), ("tester", 0), ("qa", 0),
+                           ("developer", 2), ("reviewer", 2)):
+            with self.subTest(role=role):
+                self.check(markdown(report(role=role, commit=None)), code)
+
+    def test_deeply_nested_json(self):
+        deep = "[" * 100000 + "]" * 100000
+        self.check(markdown('{"report": 1, "x": ' + deep + "}"), 2)
+        self.check('{"report": 1, "x": ' + deep + "}", 2)
+
+    def test_huge_input(self):
+        self.check("x" * (3 * 1024 * 1024), 2, "too large")
+
+    def test_huge_number(self):
+        rc, out = run(markdown('{"report": ' + "9" * 100000 + "}"))
+        self.assertEqual(rc, 2, out)
+        self.assertNotIn("Traceback", out)
+
+    def test_not_utf8_and_control_characters(self):
+        self.check(b"\xff\xfe\x00", 2)
+        out = self.check(markdown(report(result="\x1b[2J\ud800")), 2, "result")
+        self.assertNotIn("\x1b", out)
+
+    def test_usage_errors(self):
+        for args in (("--head", "main"), ("--repo", "."),
+                     ("--repo", ".", "--head", "HEAD", "--ignore", "")):
+            with self.subTest(args=args):
+                rc, out = run(markdown(report()), *args)
+                self.assertEqual(rc, 2, out)
+                self.assertNotIn("Traceback", out)
+
+
+class StaleTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name)
+        self.git("init", "-q", "-b", "main")
+        self.write("src/app.py", "print('one')\n" * 20)
+        self.base = self.commit("init")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.repo)] + list(args), check=True,
+                              stdout=subprocess.PIPE, env=GIT_ENV).stdout.decode().strip()
+
+    def write(self, name, text):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-qm", message)
+        return self.git("rev-parse", "HEAD")
+
+    def check(self, commit, *args, head="HEAD"):
+        text = markdown(report(commit=commit))
+        rc, out = run(text, "--repo", str(self.repo), "--head", head, *args)
+        self.assertNotIn("Traceback", out)
+        return rc, out
+
+    def test_commit_is_head(self):
+        rc, out = self.check(self.base)
+        self.assertEqual(rc, 0, out)
+        rc, out = self.check(self.base[:7].upper())
+        self.assertEqual(rc, 0, out)
+
+    def test_docs_and_test_changes_are_fine(self):
+        for name in ("docs/a.md", "tests/t.py", "test/t.py", "e2e/t.ts"):
+            self.write(name, "x\n")
+        self.commit("tests")
+        rc, out = self.check(self.base)
+        self.assertEqual(rc, 0, out)
+
+    def test_code_change_is_stale_and_listed(self):
+        self.write("src/app.py", "print('two')\n")
+        self.write("web/tests/t.py", "x\n")
+        self.write("docs.py", "x\n")
+        self.commit("change")
+        rc, out = self.check(self.base)
+        self.assertEqual(rc, 1, out)
+        for name in ("src/app.py", "web/tests/t.py", "docs.py"):
+            self.assertIn(name, out)
+
+    def test_ignore_prefixes(self):
+        self.write("web/tests/t.py", "x\n")
+        self.write("notes/n.md", "x\n")
+        self.commit("change")
+        rc, out = self.check(self.base, "--ignore", "web/tests/", "--ignore", "notes/")
+        self.assertEqual(rc, 0, out)
+
+    def test_renaming_code_into_tests_is_stale(self):
+        (self.repo / "tests").mkdir()
+        self.git("mv", "src/app.py", "tests/app.py")
+        self.commit("move")
+        rc, out = self.check(self.base)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("src/app.py", out)
+
+    def test_odd_file_names_are_escaped(self):
+        self.write("src/caf\u00e9\nx.py", "x\n")
+        self.commit("odd")
+        rc, out = self.check(self.base)
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(len([l for l in out.splitlines() if "x.py" in l]), 1, out)
+
+    def test_not_an_ancestor(self):
+        self.git("switch", "-qc", "other")
+        self.write("docs/a.md", "x\n")
+        other = self.commit("other")
+        self.git("switch", "-q", "main")
+        self.write("docs/b.md", "x\n")
+        self.commit("main")
+        rc, out = self.check(other, head="main")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("not an ancestor", out)
+
+    def test_unknown_commit(self):
+        rc, out = self.check("0123456789")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("unknown commit", out)
+
+    def test_a_branch_named_like_a_commit_is_not_a_commit(self):
+        self.git("branch", "deadbee1")
+        rc, out = self.check("deadbee1")
+        self.assertEqual(rc, 2, out)
+
+    def test_unknown_head_and_option_like_head(self):
+        for head in ("nope", "--upload-pack=touch pwned"):
+            with self.subTest(head=head):
+                rc, out = run(markdown(report(commit=self.base)), "--repo", str(self.repo),
+                              "--head=" + head)
+                self.assertEqual(rc, 2, out)
+                self.assertNotIn("Traceback", out)
+
+    def test_not_a_repo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, out = run(markdown(report()), "--repo", tmp, "--head", "HEAD")
+            self.assertEqual(rc, 2, out)
+
+    def test_null_commit_cannot_pass_a_gate(self):
+        rc, out = run(markdown(report(role="qa", commit=None)),
+                      "--repo", str(self.repo), "--head", "HEAD")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("no commit", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
