@@ -2,12 +2,14 @@
 # my-tech-team guard (Claude Code PreToolUse hook for Bash).
 # Asks the PM before risky commands. It never denies and fails open:
 # if anything goes wrong it prints nothing, so normal permissions apply.
-input=$(cat 2>/dev/null) || exit 0
-# Read only the command: drop the description field, then make every line
-# of the command its own command (JSON "\n" becomes ";", "\r" and "\t" spaces).
-input=$(printf '%s' "$input" \
-  | sed -E 's/"description":[[:space:]]*"([^"\\]|\\.)*"//' \
-  | sed 's/\\n/;/g; s/\\[rt]/ /g') || exit 0
+LC_ALL=C
+export LC_ALL
+# guard.awk reads the JSON and leaves out words that are only data. It prints
+# who runs the command ("team" or "other"), then the command on one line.
+parsed=$(awk -f "$(dirname "$0")/guard.awk" 2>/dev/null) || exit 0
+[ -n "$parsed" ] || exit 0
+input=${parsed#*"
+"}
 
 has() { printf '%s' "$input" | grep -Eq -- "$1"; }
 hasi() { printf '%s' "$input" | grep -Eiq -- "$1"; }

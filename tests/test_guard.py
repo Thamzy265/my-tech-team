@@ -1,6 +1,10 @@
 import json
+import os
+import shutil
 import subprocess
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 GUARD = Path(__file__).resolve().parent.parent / "hooks" / "guard.sh"
@@ -234,50 +238,272 @@ MUST_PASS = [
 ]
 
 
-def run_guard(command, description="test"):
-    payload = json.dumps({
+# Words that are only data: nothing here runs them.
+DATA_PASS = [
+    # Heredocs that write files or messages.
+    "cat > docs/setup.md <<'EOF'\nRun `pip install requests`, then git reset --hard.\nEOF",
+    "cat <<EOF > notes.md\nsudo ls\n$(date) and $HOME\nEOF\ngit add notes.md",
+    "cat > a.md <<'A' && cat > b.md <<'B'\nsudo ls\nA\nkillall node\nB\ngit status",
+    "cat > x.md <<-EOF\n\tsudo ls\n\tEOF\nls",
+    "tee docs/x.md > /dev/null <<'EOF'\nbrew install maestro\nEOF",
+    "cat > docs/x.md <<'EOF'\nIt's \"odd ` ( ' text; sudo ls\nEOF\nls",
+    "cat > docs/x.md <<'EOF'\npip install x\nEOF\npython3 scripts/lint.py docs/x.md",
+    "cat > docs/x.md <<EOF\nuse \\$(sudo ls) and \\`sudo ls\\`\nEOF",
+    "git commit -F - <<'EOF'\nfix: explain git reset --hard\nEOF",
+    # Commit messages, titles and bodies.
+    'git commit -m "docs: warn about git reset --hard and rm -rf ~/x"',
+    "git commit -am 'fix: no sudo ls' && git status",
+    "git -C /srv/app commit -m 'say why git push --force is refused'",
+    "git commit -m \"$(cat <<'EOF'\nfeat: guard\n\ngit reset --hard isn't run; it's \"text\" (really)\nEOF\n)\"",
+    "gh pr create --title 'Drop sudo ls' --body \"$(cat <<'EOF'\nNo more pip install x.\nEOF\n)\"",
+    "gh issue create --title 'x' --body 'git clean -fdx deletes files'",
+    # Searches and prints.
+    'rg "sudo " docs',
+    "rg -n 'pip install|brew install' -g '*.md' | head -20",
+    "grep -rn \"git reset --hard\" skills | sed -n '1,40p'",
+    "git grep -n 'killall ' -- '*.md'",
+    "git log --oneline --grep='git push --force' | wc -l",
+    "echo \"never run sudo ls\"",
+    "printf '%s\\n' 'brew install x' > notes.txt",
+    "if grep -q 'sudo ' x; then echo 'found sudo ls'; fi",
+    "(cd docs && rg 'sudo ' .)",
+    "# don't stop here\nrg 'sudo ' docs",
+    "rg \"sudo \\\"x\" docs",
+    "echo \\\n  'sudo ls'",
+]
+
+# The same words where something does run them, or might.
+DATA_FLAG = [
+    # A shell or an interpreter gets the text.
+    'bash -c "git reset --hard"',
+    "sh -c 'sudo ls'",
+    "zsh -lc \"sudo ls\"",
+    'eval "sudo ls"',
+    'ssh host "sudo ls"',
+    'echo "sudo ls" | sh',
+    'echo "sudo ls" | tee x | bash',
+    'echo "sudo ls" |\n sh',
+    'echo "sudo ls" |& zsh',
+    'echo "sudo ls" | xargs -I{} sh -c {}',
+    "echo 'sudo ls' | while read l; do $l; done",
+    "echo 'sudo ls' | { cat; sh; }",
+    "echo 'sudo ls' | (cat; sh)",
+    "{ echo 'sudo ls'; } | sh",
+    "(echo 'sudo ls') | sh",
+    "for i in 1; do echo 'sudo ls'; done | sh",
+    "printf 'sudo ls' | sed 's/x/y/e'",
+    "echo 'sudo ls' > >(sh)",
+    "bash <(echo 'sudo ls')",
+    "source <(echo 'sudo ls')",
+    "$(echo 'sudo ls')",
+    "`echo 'sudo ls'`",
+    "eval \"$(echo 'sudo ls')\"",
+    "x=$(echo 'sudo ls'); $x",
+    "printf -v x 'sudo ls'; $x",
+    "bash <<< 'sudo ls'",
+    "bash <<'EOF'\ngit reset --hard\nEOF",
+    "bash -s <<EOF\nsudo ls\nEOF",
+    "cat <<'EOF' | sh\nsudo ls\nEOF",
+    "ssh host <<'EOF'\nsudo ls\nEOF",
+    "python3 - <<'EOF'\nimport os; os.system('sudo ls')\nEOF",
+    "node <<'EOF'\nrequire('child_process').execSync('sudo ls')\nEOF",
+    "psql app <<'EOF'\nDROP TABLE users;\nEOF",
+    "cat <<'EOF' | psql app\nSELECT 1;\nDROP TABLE users;\nEOF",
+    "psql app -c 'SELECT 1; DROP TABLE users'",
+    "while read l; do $l; done <<'EOF'\nsudo ls\nEOF",
+    "eval \"$(cat <<'EOF'\nsudo ls\nEOF\n)\"",
+    # The text is written to a file that the same command runs.
+    "cat > x.sh <<'EOF'\nsudo ls\nEOF\nbash x.sh",
+    "cat > x.sh <<'EOF'\nsudo ls\nEOF\nchmod +x x.sh && ./x.sh",
+    "echo 'sudo ls' > /tmp/x.sh; . /tmp/x.sh",
+    "echo 'sudo ls' | tee x.sh; sh x.sh",
+    "echo 'sudo ls' > x.sh; sh < x.sh",
+    "echo 'sudo ls' > $f; sh $f",
+    "echo 'sudo ls' > a; mv a b; sh b",
+    "echo 'sudo ls' > x.sh; cat x.sh | sh",
+    # Substitutions run, also inside data.
+    'git commit -m "$(git reset --hard)"',
+    'git commit -m "text `git reset --hard` text"',
+    'echo "a $(sudo ls) b"',
+    "cat <<EOF\n$(sudo ls)\nEOF",
+    "cat <<EOF\ntext `sudo ls`\nEOF",
+    "cat <<EOF\n$(\nsudo ls\n)\nEOF",
+    # Real commands before or after the data.
+    "cat > x.md <<'EOF'\ntext\nEOF\nsudo ls",
+    "cat <<EOF\nEOF \nEOF\ngit reset --hard",
+    "cat <<EOF\na \\\nEOF\necho \"\nEOF\nsudo ls\n\"",
+    'echo "it is fine" && sudo ls',
+    "echo 'a' ; git reset --hard",
+    "echo 'it'\\''s' ; sudo ls ; echo ''",
+    "echo $'it\\'s' ; sudo ls ; echo ''",
+    "echo \"a\\\"\" ; sudo ls ; echo \"\"",
+    "echo x # it's\nsudo ls # it's",
+    "echo \"${x:-'}\" ; sudo ls ; echo '}'",
+    "git commit -m 'x' && git reset --hard",
+    "sudo echo 'x'",
+    # Redirect targets, and arguments that aren't data.
+    'echo x >> "$HOME/.zshrc"',
+    "cat >> \"$HOME/.zshrc\" <<'EOF'\nexport X=1\nEOF",
+    "rg --pre 'sudo ls' x",
+    "git grep -O'sudo ls' x",
+    "git -c core.pager='sudo ls' log",
+    "GIT_EDITOR='sudo ls' git commit",
+    "gh alias set x '!sudo ls'",
+    "echo() { sh -c \"$1\"; }; echo 'sudo ls'",
+    "alias echo=eval; echo 'sudo ls'",
+    # Not finished or not understood: flag.
+    "echo 'sudo ls",
+    "cat <<EOF\nsudo ls",
+    "echo \"$(echo 'sudo ls'\"",
+    "echo \"$\\\n(echo a; sudo ls)\"",
+    # bash 3.2 (macOS) ends the substitution at the ")" and runs the backticks.
+    "git commit -m \"$(cat <<'EOF'\n1) never `sudo ls`\nEOF\n)\"",
+    # zsh allows blocks without ";" or "do".
+    "{ echo 'sudo ls'; echo b } | sh",
+    "for i in 1 2; { echo 'sudo ls'; ls } | sh",
+    # A line break in the middle of a command doesn't hide it.
+    "git reset \\\n  --hard",
+    "bash <<'EOF'\ngit reset \\\n  --hard\nEOF",
+]
+
+OWN_PASS = [
+    "npm run dev & sleep 2; kill -9 $!",
+    "npm run dev &\nkill -9 $! 2>/dev/null",
+    'kill -9 "$!"',
+    "kill -9 %1",
+    "kill -s KILL %1 || true",
+    "kill -9 $(cat server.pid)",
+    'kill -9 "$(cat /tmp/x/server.pid)"',
+    "kill -9 $! $(cat server.pid)",
+    "pkill -P $$",
+    "npm run dev & PID=$!; curl -s localhost:3000; kill -9 $PID",
+    "npm run dev \\\n  --port 3000 & PID=$!; kill -9 $PID",
+    'npm run dev &\nPID=$!\nkill -9 "${PID}"',
+]
+
+OWN_FLAG = [
+    "kill -9 $! 1234",
+    "kill -9 $!; kill -9 1234",
+    "kill -9 $! $(pgrep node)",
+    "kill -9 $(cat server.pid other.txt)",
+    "kill -9 $(cat /var/run/nginx.pid)",
+    "kill -9 $(cat a.pid; pgrep node)",
+    "kill -9 $(pgrep node)",
+    "kill -9 $PID",
+    "PID=1234; kill -9 $PID",
+    "PID=$!; PID=1234; kill -9 $PID",
+    "kill -9 $PID; PID=$!",
+    "PID=$!; for PID in $(pgrep node); do kill -9 $PID; done",
+    "PID=$!; kill -9 $PIDS",
+    "pkill -P 1",
+    "pkill -P $$; pkill node",
+    "killall node",
+    "kill -9 -1",
+]
+
+TEAM = "my-tech-team:developer"
+SHELLS = ["sh"] + (["dash"] if shutil.which("dash") else [])
+
+
+def run_guard(command, description="test", agent_type=None, setting=None, shell="sh", extra_input=None):
+    data = {
         "hook_event_name": "PreToolUse",
         "tool_name": "Bash",
-        "tool_input": {"command": command, "description": description},
-    })
-    return subprocess.run(["sh", str(GUARD)], input=payload, capture_output=True, text=True, timeout=10)
+        "tool_input": {"command": command, "description": description, **(extra_input or {})},
+    }
+    if agent_type is not None:
+        data["agent_id"] = "a1"
+        data["agent_type"] = agent_type
+    return run_raw(json.dumps(data, ensure_ascii=False), setting, shell)
+
+
+def run_raw(payload, setting=None, shell="sh"):
+    env = {k: v for k, v in os.environ.items() if k != "MY_TECH_TEAM_GUARD"}
+    if setting is not None:
+        env["MY_TECH_TEAM_GUARD"] = setting
+    return subprocess.run([shell, str(GUARD)], input=payload, capture_output=True, text=True, timeout=30, env=env)
 
 
 class Guard(unittest.TestCase):
+    def each(self, commands, check, **kwargs):
+        """Run the guard on every command in parallel, then check each result."""
+        with ThreadPoolExecutor(8) as pool:
+            results = list(pool.map(lambda c: run_guard(c, **kwargs), commands))
+        for cmd, result in zip(commands, results):
+            with self.subTest(cmd=cmd, **kwargs):
+                check(result)
+
+    def answer(self, result):
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, "")
+        self.assertNotEqual(result.stdout, "", "not flagged")
+        hso = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(hso["hookEventName"], "PreToolUse")
+        self.assertIn("my-tech-team guard:", hso["permissionDecisionReason"])
+        self.assertIn(hso["permissionDecision"], ("ask", "deny"))
+        return hso["permissionDecision"], hso["permissionDecisionReason"]
+
+    def assert_ask(self, result):
+        self.assertEqual(self.answer(result)[0], "ask")
+
+    def assert_deny(self, result):
+        decision, reason = self.answer(result)
+        self.assertEqual(decision, "deny")
+        self.assertIn("If you still need it, send the ask to the lead and carry on.", reason)
+
+    def assert_silent(self, result):
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
     def test_risky_commands_ask(self):
-        for cmd in MUST_ASK:
-            with self.subTest(cmd=cmd):
-                result = run_guard(cmd)
-                self.assertEqual(result.returncode, 0)
-                out = json.loads(result.stdout)
-                hso = out["hookSpecificOutput"]
-                self.assertEqual(hso["hookEventName"], "PreToolUse")
-                self.assertEqual(hso["permissionDecision"], "ask")
-                self.assertIn("my-tech-team guard:", hso["permissionDecisionReason"])
+        self.each(MUST_ASK, self.assert_ask)
 
     def test_normal_commands_pass(self):
-        for cmd in MUST_PASS:
-            with self.subTest(cmd=cmd):
-                result = run_guard(cmd)
-                self.assertEqual(result.returncode, 0)
-                self.assertEqual(result.stdout, "")
+        self.each(MUST_PASS, self.assert_silent)
+
+    def test_text_is_not_a_command(self):
+        for shell in SHELLS:
+            self.each(DATA_PASS, self.assert_silent, shell=shell)
+
+    def test_text_that_may_run_is_flagged(self):
+        for shell in SHELLS:
+            self.each(DATA_FLAG, self.assert_ask, shell=shell)
+
+    def test_own_processes_pass(self):
+        self.each(OWN_PASS, self.assert_silent)
+
+    def test_other_processes_are_flagged(self):
+        self.each(OWN_FLAG, self.assert_ask)
 
     def test_description_is_not_read(self):
-        result = run_guard("ls", "Explain sudo and git reset --hard")
-        self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "")
+        self.assert_silent(run_guard("ls", "Explain sudo and git reset --hard"))
 
-    def test_never_denies(self):
-        for cmd in MUST_ASK:
-            with self.subTest(cmd=cmd):
-                self.assertNotIn('"deny"', run_guard(cmd).stdout)
+    def test_json_forms(self):
+        for payload in (
+            '{"tool_input":{"command":"sudo ls"}}',
+            '{\n  "agent_type" : null,\n  "tool_input" : {\n    "command" : "sudo ls"\n  }\n}\n',
+            '{"tool_input":{"description":"x \\\\","command":"echo \\"a\\" ; sudo ls"}}',
+            '{"tool_input":{"command":"\\u0073udo\\u0020ls"}}',
+            '{"tool_input":{"command":"caf\\u00e9; sudo ls"}}',
+        ):
+            with self.subTest(payload=payload):
+                self.assert_ask(run_raw(payload))
+        self.assert_ask(run_guard("echo 'caf\u00e9 \U0001f600'; sudo ls"))
+        self.assert_silent(run_guard("echo 'caf\u00e9 \U0001f600 sudo ls'"))
 
     def test_empty_or_broken_input_fails_open(self):
-        for payload in ("", "not json", "{}"):
-            with self.subTest(payload=payload):
-                result = subprocess.run(["sh", str(GUARD)], input=payload, capture_output=True, text=True, timeout=10)
-                self.assertEqual(result.returncode, 0)
-                self.assertEqual(result.stdout, "")
+        for payload in ("", "not json", "{}", "[]", '"sudo ls"', '{"tool_input":{"command":"sudo ls',
+                        '{"tool_input":{"command":"sudo ls"}', '{"tool_input":"sudo ls"}',
+                        '{"tool_input":{"command":["sudo ls"]}}', '{"command":"sudo ls"}'):
+            for setting in (None, "ask"):
+                with self.subTest(payload=payload, setting=setting):
+                    self.assert_silent(run_raw(payload, setting))
+
+    def test_large_heredoc_is_quick(self):
+        body = "Run `pip install x` or git reset --hard; it's \"text\".\n" * 400   # 20 KB
+        start = time.monotonic()
+        self.assert_silent(run_guard(f"cat > docs/x.md <<'EOF'\n{body}EOF\ngit status"))
+        self.assert_ask(run_guard(f"cat > docs/x.md <<'EOF'\n{body}EOF\nsudo ls"))
+        self.assertLess(time.monotonic() - start, 5)
 
 
 if __name__ == "__main__":
