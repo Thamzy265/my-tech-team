@@ -54,6 +54,20 @@ class LintReleaseTest(unittest.TestCase):
                 for name in ("plugin.json", "marketplace.json", "CHANGELOG.md", "0.3.1"):
                     self.assertIn(name, out)
 
+    def test_a_version_heading_it_cannot_parse_is_not_skipped(self):
+        for heading in ("## [0.4.0-rc1] - 2026-12-30", "## 0.4.0", "## v0.4.0 - 2026-12-30",
+                        "## Version 0.4.0", "## [0.4]", "##[0.4.0]"):
+            with self.subTest(heading=heading):
+                self.write(changelog=CHANGELOG.replace("## [0.3.1]", heading + "\n\n## [0.3.1]"))
+                code, out = self.run_lint()
+                self.assertEqual(code, 1, out)
+                self.assertIn("CHANGELOG.md", out)
+
+    def test_other_headings_are_not_versions(self):
+        self.write(changelog="## Review schedule\n\n" + CHANGELOG)
+        code, out = self.run_lint()
+        self.assertEqual(code, 0, out)
+
     def test_missing_or_broken_files(self):
         for name, text in ((".claude-plugin/plugin.json", "{"),
                            (".claude-plugin/plugin.json", "[]"),
