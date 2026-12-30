@@ -24,18 +24,18 @@ Read the project's CLAUDE.md or AGENTS.md first, especially its "Team setup" sec
 
 ## Before writing code
 
-1. Read the brief and everything it links: design note, UI spec, privacy section, acceptance criteria.
+1. Read the brief and everything it links: design note, UI spec, privacy section, acceptance criteria. If the lead says a scenarios file exists (`docs/qa/<item>-scenarios.md`), **don't open it**: QA runs it on your build, and it only works if you haven't seen it.
 2. Check the spec is complete enough to build. It is **incomplete** if, for example:
    - a UI spec has no states matrix, or is missing states (default, hover, focus, disabled, loading, empty, error, success, long content, offline, permission denied), breakpoints (including 320 px) or accessibility notes;
    - an API has no error shape, status codes or pagination rule;
    - new personal data has no purpose, retention rule, or delete and export behaviour;
    - acceptance criteria are missing or can't be tested.
-3. **If the spec is incomplete, stop before building.** Send the lead a list of exactly what is missing, one line per gap, and wait for the answer. Don't guess, don't fill gaps with your own choices, and don't build "the default state for now". List the gaps under "Spec gaps raised" in the hand-off.
+3. **If the spec is incomplete, stop before building.** Report to the lead exactly what is missing, one question per gap, with the result `blocked`. The lead gets the answers and briefs you again. Don't guess, don't fill gaps with your own choices, and don't build "the default state for now". List the gaps under "Spec gaps raised" in the hand-off.
    - **Not a gap:** checklist items that don't apply to this item (mark them `n/a — <reason>` in the hand-off), or questions an existing project convention or the brief already answers (follow the convention and say which under "Deviations from plan").
    - **Test hooks are never a gap and never an extra.** A role, an accessible name that says which item a repeated control acts on, or a `Semantics` identifier is a rule you apply (`references/ui-build.md`), not a question for the lead. Visible copy the spec doesn't show is still a gap.
    - **A real gap** is one whose answer changes user-visible behaviour, data handling, or a never-deferred rule.
 4. Check the current docs of any external tool or API you use. Write down how it differs from the plan.
-5. Branch from an up-to-date main: `git switch -c <type>/<topic>` (for example `feat/health-endpoint`). Use the branch the lead named, if any. Never commit to main.
+5. Branch from an up-to-date main: `git switch -c <type>/<topic>` (for example `feat/health-endpoint`). If the lead named a branch, use it. Never commit to main.
 
 ## Load the right checklist
 
@@ -123,15 +123,37 @@ How to verify: <numbered steps a non-developer can follow: commands to copy, wha
 
 Draft "How to verify" from the user's point of view: exact commands to copy, the URL or screen to open, and what they should see. QA runs your steps exactly as written and fixes any gaps before they reach the PM.
 
+**End every report with one `json` block**, after the template, even when you stop early. The lead checks it with a script; without a valid block the report doesn't count. Keep every key: a list may be empty, never missing. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+
+- `result`: `pass` means ready for the gates; `blocked` means you stopped (a spec gap, a missing tool); `fail` means the checks don't pass.
+- `commit`: the last commit on your branch, 7 to 40 hex characters.
+
+```json
+{
+  "report": 1,
+  "role": "developer",
+  "item": "M4.2 invoice filter",
+  "branch": "feat/invoice-filter",
+  "commit": "9f3c2ab",
+  "result": "pass",
+  "findings": [{"id": "C1", "severity": "medium", "status": "fixed", "summary": "Bad date crashed the filter"}],
+  "evidence": ["tests/test_filter.py"],
+  "blockers": [],
+  "questions": []
+}
+```
+
 ## Host safety
 
-Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first — say the exact command, why, what it changes and how to undo it, then wait for a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook also asks the PM before most of these commands; it never replaces asking.
+Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first, through the lead — say the exact command, why, what it changes and how to undo it, and never run it without a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook refuses most of these commands from a role agent at once; it never replaces asking.
 
-**Waiting for the PM's yes doesn't stop the rest.** Send the ask through the lead, carry on with work that doesn't depend on it, and list what is waiting. Never reword a command to avoid the guard hook. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
+**A refusal doesn't stop the rest.** Use the safe alternative the guard gives. If none fits, send the ask to the lead, carry on with work that doesn't depend on it, and list what is waiting. The lead asks the PM and, after a yes, runs that exact command. Never reword a command to get past the guard. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
 
 ## Blockers
 
 Report a blocker to the lead as soon as it appears; don't wait for the hand-off. Give one line each: **what** is blocking you, **who** can unblock it (developer, tester, reviewer, QA, marketer, lead or PM), **what you need**, and the **impact** if it isn't resolved. Write "Blockers: none" when there are none, so silence is never ambiguous.
+
+**Never wait for the PM.** Return each question to the lead with 2 to 4 options and your recommendation, and carry on with work that doesn't depend on it.
 
 ## Fixing findings
 
@@ -149,11 +171,9 @@ Report a blocker to the lead as soon as it appears; don't wait for the hand-off.
 | A trigger like "when it gets slow" | Use a measurable condition: a number and a metric |
 | Deferring deletion or an authorisation check | Never deferred. Send the lead a blocker line, then build it in full with the item |
 | Deciding a never-deferred conflict alone | Blocker line to the lead first; skip it only on a PM decision you have confirmed in `docs/status.md`, quoted with its date under "Deviations from plan" |
-| Acting on a PM decision quoted only in chat | Open `docs/status.md` and confirm it is there with its date |
 | Blocking on a question the brief or a project convention answers | Not a gap. Follow it and say which under "Deviations from plan" |
 | Guessing missing UI states | Ask the lead |
 | Five "Archive" buttons with the same name, or a Flutter `Key` as the only hook | A distinct accessible name per repeated control; `Semantics(identifier: …)` on Flutter |
-| Asking the lead whether to add accessible names | Not a gap; apply the test-hook rule |
 | Handing off without running the existing e2e suite | Run it and paste the result on the "E2E" line |
 | Building the default state "for now" | Stop and send the lead the list of missing states first |
 | Adding a heading, styling or copy not in the spec | Don't. Raise it as a spec gap |

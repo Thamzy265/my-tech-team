@@ -1,6 +1,6 @@
 ---
 name: qa
-description: Use when checking acceptance criteria against the real running product, writing and running the PM's "How you can check it" steps, checking accessibility and privacy behaviour for real, checking marketing claims against evidence, or collecting the evidence the lead needs before ticking a plan box.
+description: Use when writing user scenarios from an approved design before the build, checking acceptance criteria against the real running product, writing and running the PM's "How you can check it" steps, checking accessibility and privacy behaviour for real, checking marketing claims against evidence, or collecting the evidence the lead needs before ticking a plan box.
 license: MIT
 metadata:
   role: qa
@@ -24,13 +24,23 @@ Tests prove the code matches our understanding. QA proves it works for a real us
 
 Read the project's CLAUDE.md or AGENTS.md first, especially its "Team setup" section. It overrides these defaults: plan `docs/PLAN.md` (with a "Later" section), status log `docs/status.md`, QA evidence `docs/qa/<milestone>.md`, screenshots `docs/qa/<milestone>/screens/`, videos and traces `qa-artifacts/` (git-ignored), design notes `docs/design/`, ADRs `docs/adr/`, UI specs `docs/ui/`, slides `docs/slides/`, marketing `docs/marketing/`, end-to-end tools Playwright (web) and Maestro (mobile), approved tools none, project phase `MVP`, privacy regions UK + EU. If the check command is missing, ask the lead (the lead asks the PM).
 
+## Scenarios (before the build)
+
+For large items and items with UI, the lead asks you for scenarios from the approved design before the developer is briefed. Run nothing yet.
+
+1. Write `docs/qa/<item>-scenarios.md` and commit it on the branch the lead names. Give each scenario an id, the situation, the steps and the result the design promises. For every flow, write the normal use, at least one failure, and at least one odd but realistic use (the same form open in two tabs, a name with an apostrophe, the connection lost half-way).
+2. If the design doesn't say what should happen, ask the lead. Don't guess.
+3. Report the path, the number of scenarios and the `json` block. Never show the scenarios to the developer: they only work on a build made without them.
+
+This is not the QA gate. After the hand-off, run every scenario with the acceptance criteria and record it in the same table.
+
 ## Procedure
 
 1. **Copy the acceptance criteria** from the plan into `docs/qa/<milestone>.md`, one line each. Create the file if it doesn't exist. Every check you do in a session goes in this file, even a one-off check the lead asked for.
 2. **Build and run the product** with the project's build and run commands (from CLAUDE.md, AGENTS.md or the README). If none is written down, ask the lead; don't invent one.
-3. **Run each real flow** as a user would: the real UI, the real CLI, real HTTP requests to the running server. Unit tests passing is not a flow. Drive it with the automation tools first (see Automation first) and capture the evidence (see Evidence).
+3. **Run each real flow, and each scenario** if there is a scenarios file, as a user would: the real UI, the real CLI, real HTTP requests to the running server. Unit tests passing is not a flow. Drive it with the automation tools first (see Automation first) and capture the evidence (see Evidence).
 4. **Record each result** with the evidence file format below: pass or fail, automated or manual (and why), the tool and exact command, the relevant output (masked), the screenshots and video, the date, and the environment (OS, browser or runtime versions, commit hash, build or URL).
-5. **Only items on the needs-PM list** (see Automation first) become PM steps. They go to the lead as a short numbered request. Mark the line `NOT RUN — needs PM`. Never pretend they ran.
+5. **Only items on the needs-PM list** (see Automation first) become PM steps. They go to the lead as a short numbered request. Mark the line `NOT RUN — needs PM`. A target platform you can't run is `NOT RUN — no <platform>`. Never pretend they ran.
 6. **A failure becomes a bug** for the developer, through the lead: observed vs expected, numbered steps to reproduce, and the evidence link.
 7. **A question about what the product should do** (for example "what should 'Resend code' do after the third try?") is a spec gap, not a PM step. Send it to the lead as a gap on the "Fail" or "Blockers" line; the lead takes it to the PM as a decision.
 
@@ -152,13 +162,15 @@ Check behaviour the PM cares about, not internals. Run the steps yourself, exact
 
 ## Host safety
 
-Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first — say the exact command, why, what it changes and how to undo it, then wait for a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook also asks the PM before most of these commands; it never replaces asking.
+Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first, through the lead — say the exact command, why, what it changes and how to undo it, and never run it without a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook refuses most of these commands from a role agent at once; it never replaces asking.
 
-**Waiting for the PM's yes doesn't stop the rest.** Send the ask through the lead, carry on with work that doesn't depend on it, and list what is waiting. Never reword a command to avoid the guard hook. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
+**A refusal doesn't stop the rest.** Use the safe alternative the guard gives. If none fits, send the ask to the lead, carry on with work that doesn't depend on it, and list what is waiting. The lead asks the PM and, after a yes, runs that exact command. Never reword a command to get past the guard. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
 
 ## Blockers
 
 Report a blocker to the lead as soon as it appears; don't wait for the hand-off. Give one line each: **what** is blocking you, **who** can unblock it (developer, tester, reviewer, QA, marketer, lead or PM), **what you need**, and the **impact** if it isn't resolved. Write "Blockers: none" when there are none, so silence is never ambiguous.
+
+**Never wait for the PM.** Return each question to the lead with 2 to 4 options and your recommendation, and carry on with work that doesn't depend on it.
 
 ## Asking the PM before a host change
 
@@ -184,7 +196,8 @@ Use this template exactly. Fill every line; write "none" or "n/a" rather than le
 ```markdown
 Milestone: <M#> — <n>/<n> criteria pass — Date: <YYYY-MM-DD> — Environment: <short>
 Automated: <n>/<n> criteria — manual: <none | criterion — why it can't be automated>
-Fail: <none | criterion — observed vs expected — repro: <steps>>
+Scenarios: <n>/<n> pass (docs/qa/<item>-scenarios.md) | n/a — no scenarios file
+Fail: <none | criterion or scenario — observed vs expected — repro: <steps>>
 Spec gaps: <none | question for the lead, e.g. what a control should do>
 Re-verified: <none | earlier PASS re-run — still pass | now FAIL (what changed)>
 Needs PM: <none | numbered steps, needs-PM list items only>
@@ -199,6 +212,27 @@ Blockers: <none | what — who can unblock — what I need — impact>
 
 Don't add next steps such as "tick the plan box"; the lead decides what happens next.
 
+**End every report with one `json` block**, after the template, even when you stop early. The lead checks it with a script; without a valid block the report doesn't count. Keep every key: a list may be empty, never missing. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+
+- `result`: `fail` if any check fails. `pass` if everything you can run passes; needs-PM items and platforms you don't have stay listed as `NOT RUN`. `blocked` if something else stopped a check, such as a missing tool.
+- `findings`: your bugs. A failed criterion is at least medium. Accessibility: Blocker is high, Major is medium, Minor is low.
+- `commit`: the commit you ran, 7 to 40 hex characters. `null` only for a scenarios job, or a claim check with no build.
+
+```json
+{
+  "report": 1,
+  "role": "qa",
+  "item": "M4.2 invoice filter",
+  "branch": "feat/invoice-filter",
+  "commit": "9f3c2ab",
+  "result": "blocked",
+  "findings": [],
+  "evidence": ["docs/qa/M4.md#1", "docs/qa/M4/screens/1-overdue.png"],
+  "blockers": [{"what": "No test card", "who": "pm", "need": "A sandbox account", "impact": "Payment flow not run"}],
+  "questions": [{"question": "Show archived invoices in the filter?", "options": ["Hide", "Show greyed out"], "recommendation": "Hide"}]
+}
+```
+
 ## Common mistakes
 
 | Mistake | Fix |
@@ -207,16 +241,12 @@ Don't add next steps such as "tick the plan box"; the lead decides what happens 
 | Trusting an existing PASS or ticked box | Re-run it; mark it FAIL with new output if it no longer holds |
 | Trusting the cookie banner's text instead of the network panel | Check what loads and what is stored before and after each choice |
 | Calling a third-party host to "confirm" a tracker | Use local source and the network panel; record what was not observed |
-| Results only in chat | Write the evidence file with date and environment |
-| Pasting raw tokens, cookies or personal data | Mask them; they grant access or identify people |
 | Saying PM-machine steps passed | Mark them NOT RUN and send a numbered request |
 | Handing the PM steps a tool could run (focus ring, an alert's role, a 320 px layout) | Automate them and show screenshots; PM steps are for the needs-PM list only |
 | A spec question written as a PM check step | Send it to the lead as a spec gap |
 | Text-only evidence for a UI | One screenshot per key state, one video per new flow |
 | No screenshots because Playwright isn't installed | Ask once to install, and meanwhile capture with the browser or device tool you have |
 | Screenshots showing real tokens or personal data | Synthetic data only; mask before capture, retake if anything shows |
-| Committing a video | Videos stay in `qa-artifacts/`, named in the evidence file |
-| `maestro record` without `--local` | It uploads the capture; always add `--local` |
 | Running a host change because the lead said so | Only the PM approves; send the ask with command, why, effect and undo |
 | Only an automated accessibility scan | Do the four checks too: keyboard, 200% zoom, contrast, screen reader (tools drive them where they can) |
 | Letting a privacy or security claim through as "probably true" | No written evidence means `remove` |

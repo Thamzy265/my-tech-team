@@ -61,13 +61,21 @@ On Claude Code, the plugin has one agent for each role. Each agent has a model, 
 | Marketer | Sonnet | medium | files and web. It has no shell |
 | Scout (lookups for the lead) | Haiku | low | read, and shell for search only |
 
-The lead sends each role to its agent. When a role fails a review, test or QA round, the lead increases the effort. When the role fails again, the lead uses Opus. When the role is still not successful, the lead tells you.
+The lead sends each role to its agent. When an item fails a review, test or QA round, the lead increases the effort of the role one time. When the item fails again, the lead stops and finds the cause. The lead then changes the brief or divides the item, and tells you. The role tries one more time on Opus. If that is not successful, the lead asks you what to do.
 
 To change the model for a role in your project, add an "Agent models" line to Team setup. Example: `Agent models: developer: opus; reviewer: fable, xhigh`.
 
 The agents use the model names `sonnet`, `opus` and `haiku`. Claude Code changes these names to the newest models that your version knows. If your organisation limits models with `availableModels`, that limit applies to the agents too.
 
 Codex, Gemini CLI, GitHub Copilot and Cursor do not use the agents. They use the skills as before.
+
+## How the lead controls the gates
+
+- Each role ends its report with a small JSON block. The lead examines it with a script that needs Python 3. A report without a correct block does not pass the gate.
+- Each gate applies to one commit. If the product code changes after that commit, the gate starts again for the change.
+- For large items and items with a user interface, QA writes test scenarios before the developer starts. The developer does not read them.
+- `docs/status.md` starts with the current state. Use a new session for each plan item. The lead continues from that file.
+- One time in each session, the lead looks for a new version of the plugin. The lead tells you, but does not install it.
 
 ## Testing tools
 
@@ -84,9 +92,23 @@ You check only the items that need you. The team does the other checks.
 
 ## Safety hook
 
-This plugin contains a hook. The hook runs on your computer with your permissions. Before risky Bash commands, it makes Claude Code ask you. It never stops or allows a command by itself. In a session that cannot ask you (for example `claude -p` or CI), a command that needs your answer does not run. Other tools do not load it.
+This plugin contains a hook. The hook runs on your computer with your permissions. It examines each Bash command before the command runs. Other tools do not load the hook.
 
-The hook asks about these commands:
+When a command is risky, the answer depends on who runs it:
+
+| Who runs the command | What the hook does |
+|---|---|
+| You or the lead, in your session | It makes Claude Code ask you. |
+| A role agent (developer, tester, reviewer, QA, marketer) or the scout | It refuses the command immediately. It gives the reason and, if possible, a safe alternative. |
+| Other agents | It makes Claude Code ask you. |
+
+When a role still needs the command, the lead asks you. If you say yes, the lead runs that command in your session. The other work continues.
+
+If your application can answer permission requests, set the environment variable `MY_TECH_TEAM_GUARD` to `ask` before you start Claude Code. The hook then asks for role agents too.
+
+The hook never allows a command by itself. In a session that cannot ask you (for example `claude -p` or CI), a command that needs your answer does not run.
+
+The hook looks for these commands:
 
 - Deleting files outside the project.
 - `git reset --hard`.
@@ -94,7 +116,7 @@ The hook asks about these commands:
 - `git clean`.
 - A force-push.
 - Deleting branches or tags.
-- Killing other processes.
+- Killing other processes. A role can stop a process that it started.
 - Erasing simulators or emulators.
 - Dropping databases.
 - `sudo` or `doas`.

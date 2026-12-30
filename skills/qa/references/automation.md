@@ -80,4 +80,4 @@ Installing a tool or a browser changes the PM's machine. Ask once per tool, with
 
 - **Browser pane:** previews the project's dev server from `.claude/launch.json`. Use it to drive the flow, read the accessibility tree, the console and network requests, and look at each state. Save a PNG of every key state; if the pane can't write a file, capture the window with a fallback above, and say which in the evidence file.
 - **iOS Simulator tools** (Desktop on macOS, beta, needs Xcode): drive the app, take screenshots and record. The PM allows each device once.
-- **Claude in Chrome** uses the PM's real, logged-in browser. Ask the PM's OK **each time** before using it, and never capture the PM's own accounts or data.
+- **Claude in Chrome** uses the PM's real, logged-in browser. Ask for the PM's OK, through the lead, **each time** before using it, and never capture the PM's own accounts or data.

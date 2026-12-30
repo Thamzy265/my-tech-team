@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Lint my-tech-team skills for rules the generic validators do not check."""
+import json
 import re
 import sys
 from pathlib import Path
@@ -16,6 +17,14 @@ BANNED = [
     re.compile(r"\bpnpm\b", re.I),
     re.compile(r"\bzod\b", re.I),
 ]
+# The lead has no report block: it reads the roles' blocks.
+REPORT_ROLES = {"developer", "tester", "reviewer", "qa", "marketer"}
+REPORT_KEYS = {"report", "role", "item", "branch", "commit", "result", "findings", "evidence", "blockers", "questions"}
+REPORT_RESULTS = ("pass", "fail", "blocked")
+SEVERITIES = ("critical", "high", "medium", "low")
+STATUSES = ("open", "fixed", "accepted", "task", "no_change_needed")
+COMMIT_RE = re.compile(r"[0-9a-f]{7,40}\Z")
+JSON_FENCE_RE = re.compile(r"^```json\n(.*?)^```", re.M | re.S)
 TEXT_SUFFIXES = {".md", ".html", ".py", ".sh", ".json", ".txt"}
 BLOCK_SCALAR_RE = re.compile(r"^[>|][+-]?\d*$")
 FILE_REF_RE = re.compile(r"(?<![\w/:.-])((?:references|assets|scripts)/[A-Za-z0-9._/-]+\.[a-z]+)")
@@ -37,6 +46,51 @@ def parse_frontmatter(text):
         key, _, value = line.partition(":")
         meta[key.strip()] = value.strip().strip('"').strip("'")
     return meta, "\n".join(lines[end + 1:])
+
+
+def lint_report_block(role, body):
+    """Check the example report block of a role skill (docs/design/v0.4.0.md, Report block)."""
+    blocks = [b for b in JSON_FENCE_RE.findall(body) if '"report"' in b]
+    if len(blocks) != 1:
+        return [f"needs exactly one report block in a ```json fence (found {len(blocks)})"]
+    try:
+        report = json.loads(blocks[0])
+    except ValueError as exc:
+        return [f"report block: not valid JSON ({exc})"]
+    if not isinstance(report, dict) or set(report) != REPORT_KEYS:
+        return [f"report block: keys must be exactly {', '.join(sorted(REPORT_KEYS))}"]
+
+    errors = []
+
+    def need(ok, message):
+        if not ok:
+            errors.append(f"report block: {message}")
+
+    def items_have(field, keys):
+        items = report[field]
+        ok = isinstance(items, list) and all(isinstance(i, dict) and set(i) == keys for i in items)
+        need(ok, f"{field} must be a list of objects with {', '.join(sorted(keys))}")
+        return items if ok else []
+
+    need(report["report"] == 1, "report must be 1")
+    need(report["role"] == role, f"role must be '{role}'")
+    need(report["result"] in REPORT_RESULTS, f"result must be one of {', '.join(REPORT_RESULTS)}")
+    commit = report["commit"]
+    need(COMMIT_RE.match(commit) if isinstance(commit, str) else commit is None and role == "marketer",
+         "commit must be 7 to 40 hex characters (null only for the marketer's example)")
+    evidence = report["evidence"]
+    need(isinstance(evidence, list) and all(isinstance(e, str) for e in evidence),
+         "evidence must be a list of strings")
+    items_have("blockers", {"what", "who", "need", "impact"})
+    for question in items_have("questions", {"question", "options", "recommendation"}):
+        options = question["options"]
+        need(isinstance(options, list) and 2 <= len(options) <= 4, "questions need 2 to 4 options")
+    for finding in items_have("findings", {"id", "severity", "status", "summary"}):
+        need(finding["severity"] in SEVERITIES and finding["status"] in STATUSES,
+             f"findings need a severity ({', '.join(SEVERITIES)}) and a status ({', '.join(STATUSES)})")
+        need(not (report["result"] == "pass" and finding["status"] == "open" and finding["severity"] != "low"),
+             "pass is not allowed with an open critical, high or medium finding")
+    return errors
 
 
 def lint_skill(skill_dir):
@@ -67,6 +121,8 @@ def lint_skill(skill_dir):
     for heading in REQUIRED_HEADINGS:
         if not any(line.strip() == heading for line in body.splitlines()):
             errors.append(f"{path}: missing '{heading}' section")
+    if name in REPORT_ROLES:
+        errors.extend(f"{path}: {e}" for e in lint_report_block(name, body))
     for ref in sorted(set(FILE_REF_RE.findall(body))):
         if not (skill_dir / ref).is_file():
             errors.append(f"{path}: missing file {ref}")
