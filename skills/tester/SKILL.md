@@ -120,7 +120,7 @@ Added: <n> tests in <files>
 E2E tests added: <n> (<tool>) in <files> — run: <fail-then-pass shown | pending install — asked PM <date> | n/a — no user flow>
 Fail-then-pass: <per test: name — failure line on old code (<commit>) — passes on new code>
 Regression locks: <none | test — behaviour locked — why it could break>
-Bugs found: <none | <id> <one line> — repro: <test name> (fails today)>
+Bugs found: <none | <id> <severity> <one line> — repro: <test name> (fails today)>
 Abuse cases covered: <n>/<n>
 UI states covered: <n>/<n>
 Gaps not covered: <none | what and why, e.g. needs a live device>
@@ -130,6 +130,27 @@ Blockers: <none | what — who can unblock — what I need — impact>
 ```
 
 Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when the change has no design note abuse cases or no UI. Don't add next steps such as "tick the plan box"; the lead decides what happens next.
+
+**End every report with one `json` block**, after the template, even when you stop early. The lead checks it with a script; without a valid block the report doesn't count. Keep every key: a list may be empty, never missing. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+
+- `result`: `pass` only when the suite passes and no bug of Medium or higher is open; `fail` otherwise; `blocked` when you couldn't finish (for example, tests are pending install).
+- `findings`: your bugs. High: data loss, a security hole or a broken main flow. Medium: wrong behaviour a user will meet. Low: the rest.
+- `commit`: the branch's last commit, with your tests, 7 to 40 hex characters. `null` only for a design read, where `pass` means the read is finished and the spec gaps go in `questions`.
+
+```json
+{
+  "report": 1,
+  "role": "tester",
+  "item": "M4.2 invoice filter",
+  "branch": "feat/invoice-filter",
+  "commit": "4d1e8b0",
+  "result": "fail",
+  "findings": [{"id": "T1", "severity": "medium", "status": "open", "summary": "An end date before the start date returns 500"}],
+  "evidence": ["tests/test_filter.py::test_end_before_start"],
+  "blockers": [],
+  "questions": []
+}
+```
 
 ## Common mistakes
 

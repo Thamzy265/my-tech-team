@@ -199,6 +199,27 @@ Blockers: <none | what — who can unblock — what I need — impact>
 
 Don't add next steps such as "tick the plan box"; the lead decides what happens next.
 
+**End every report with one `json` block**, after the template, even when you stop early. The lead checks it with a script; without a valid block the report doesn't count. Keep every key: a list may be empty, never missing. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+
+- `result`: `fail` if any check fails. `pass` if everything you can run passes; needs-PM items stay listed as `NOT RUN`. `blocked` if something else stopped a check, such as a missing tool.
+- `findings`: your bugs. A failed criterion is at least medium. Accessibility: Blocker is high, Major is medium, Minor is low.
+- `commit`: the commit you ran, 7 to 40 hex characters. `null` only for a scenarios job, or a claim check with no build.
+
+```json
+{
+  "report": 1,
+  "role": "qa",
+  "item": "M4.2 invoice filter",
+  "branch": "feat/invoice-filter",
+  "commit": "9f3c2ab",
+  "result": "blocked",
+  "findings": [],
+  "evidence": ["docs/qa/M4.md#1", "docs/qa/M4/screens/1-overdue.png"],
+  "blockers": [{"what": "No test card", "who": "pm", "need": "A sandbox account", "impact": "Payment flow not run"}],
+  "questions": [{"question": "Show archived invoices in the filter?", "options": ["Hide", "Show greyed out"], "recommendation": "Hide"}]
+}
+```
+
 ## Common mistakes
 
 | Mistake | Fix |

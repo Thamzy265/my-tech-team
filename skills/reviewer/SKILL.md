@@ -145,6 +145,27 @@ Open items: <none | finding — why it's still open>
 Blockers: <none | what — who can unblock — what I need — impact>
 ```
 
+**End every report with one `json` block**, after the template, even when you stop early. The lead checks it with a script; without a valid block the report doesn't count. Keep every key: a list may be empty, never missing. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+
+- `result`: `pass` for approve or approve with notes, `fail` for Block, `blocked` when you couldn't finish the review.
+- `status`: `task` for a finding with a dated plan task; `accepted` for one marked `skipped` or covered by a PM risk decision. A Medium or higher that is still `open` can't go with `pass`.
+- `commit`: the commit you reviewed (main's, in feature mode), 7 to 40 hex characters.
+
+```json
+{
+  "report": 1,
+  "role": "reviewer",
+  "item": "M4.2 invoice filter",
+  "branch": "feat/invoice-filter",
+  "commit": "9f3c2ab",
+  "result": "fail",
+  "findings": [{"id": "S1", "severity": "high", "status": "open", "summary": "The filter returns other customers' invoices"}],
+  "evidence": ["src/invoices.py:48"],
+  "blockers": [],
+  "questions": []
+}
+```
+
 ## Common mistakes
 
 | Mistake | Fix |

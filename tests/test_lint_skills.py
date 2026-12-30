@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -118,6 +119,65 @@ class LintSkill(unittest.TestCase):
                                     f"description: {marker}\n  Use when testing the linter.")
                 d = make_skill(self.root / ("s" + str(ord(marker))), "team-demo", text)
                 self.assertTrue(any("single line" in e for e in lint_skills.lint_skill(d)))
+
+
+REPORT = {
+    "report": 1, "role": "tester", "item": "M1.1 demo", "branch": "feat/demo", "commit": "9f3c2ab",
+    "result": "fail",
+    "findings": [{"id": "T1", "severity": "medium", "status": "open", "summary": "Demo"}],
+    "evidence": [],
+    "blockers": [{"what": "No card", "who": "pm", "need": "An account", "impact": "Not run"}],
+    "questions": [{"question": "Show it?", "options": ["Yes", "No"], "recommendation": "No"}],
+}
+
+
+class ReportBlock(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def errors(self, *blocks, role="tester"):
+        text = GOOD.replace("team-demo", role)
+        for block in blocks:
+            text += "\n```json\n" + (block if isinstance(block, str) else json.dumps(block)) + "\n```\n"
+        d = make_skill(self.root / str(len(list(self.root.iterdir()))), role, text)
+        return lint_skills.lint_skill(d)
+
+    def test_valid_block_passes(self):
+        self.assertEqual(self.errors(REPORT), [])
+        self.assertEqual(self.errors({**REPORT, "role": "marketer", "commit": None}, role="marketer"), [])
+
+    def test_every_role_skill_needs_one_block(self):
+        for role in ("developer", "tester", "reviewer", "qa", "marketer"):
+            with self.subTest(role=role):
+                self.assertTrue(any("exactly one report block" in e for e in self.errors(role=role)))
+        self.assertTrue(any("exactly one report block" in e for e in self.errors(REPORT, REPORT)))
+
+    def test_lead_needs_no_block(self):
+        self.assertEqual(self.errors(role="lead"), [])
+
+    def test_block_must_parse(self):
+        self.assertTrue(any("not valid JSON" in e for e in self.errors('{"report": 1,}')))
+
+    def test_block_must_match_the_format(self):
+        missing = {k: v for k, v in REPORT.items() if k != "questions"}
+        cases = {
+            "keys": missing,
+            "role": {**REPORT, "role": "qa"},
+            "result": {**REPORT, "result": "approve"},
+            "commit": {**REPORT, "commit": "HEAD"},
+            "findings": {**REPORT, "findings": [{**REPORT["findings"][0], "severity": "major"}]},
+            "blockers": {**REPORT, "blockers": ["none"]},
+            "questions": {**REPORT, "questions": [{**REPORT["questions"][0], "options": ["Yes"]}]},
+            "evidence": {**REPORT, "evidence": "none"},
+            "pass": {**REPORT, "result": "pass"},
+        }
+        for field, block in cases.items():
+            with self.subTest(field=field):
+                self.assertTrue(any(f"report block: {field}" in e for e in self.errors(block)))
 
 
 class Main(unittest.TestCase):

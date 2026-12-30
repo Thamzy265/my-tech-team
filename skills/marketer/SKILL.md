@@ -116,6 +116,26 @@ Privacy items for the PM: <none | list>
 Blockers: <none | what — who can unblock — what I need — impact>
 ```
 
+**End every report with one `json` block**, after the template, even when you stop early. The lead checks it with a script; without a valid block the report doesn't count. Keep every key: a list may be empty, never missing. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+
+- `result`: `pass` when the job is finished and the claim check is not pending; `blocked` while you wait for QA, the voice file or evidence; `fail` when a claim QA rejected is still in the draft.
+- `branch` is the one the lead named. `commit` is `null`: you have no build.
+
+```json
+{
+  "report": 1,
+  "role": "marketer",
+  "item": "Launch 2.3",
+  "branch": "docs/launch-2.3",
+  "commit": null,
+  "result": "blocked",
+  "findings": [],
+  "evidence": ["docs/marketing/launches/2.3.md#claims"],
+  "blockers": [{"what": "Claim check pending", "who": "qa", "need": "Verdicts for 1 claim", "impact": "The draft can't go to the PM"}],
+  "questions": []
+}
+```
+
 ## Common mistakes
 
 | Mistake | Fix |

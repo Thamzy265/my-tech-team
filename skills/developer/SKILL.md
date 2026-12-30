@@ -123,6 +123,26 @@ How to verify: <numbered steps a non-developer can follow: commands to copy, wha
 
 Draft "How to verify" from the user's point of view: exact commands to copy, the URL or screen to open, and what they should see. QA runs your steps exactly as written and fixes any gaps before they reach the PM.
 
+**End every report with one `json` block**, after the template, even when you stop early. The lead checks it with a script; without a valid block the report doesn't count. Keep every key: a list may be empty, never missing. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+
+- `result`: `pass` means ready for the gates; `blocked` means you stopped (a spec gap, a missing tool); `fail` means the checks don't pass.
+- `commit`: the last commit on your branch, 7 to 40 hex characters.
+
+```json
+{
+  "report": 1,
+  "role": "developer",
+  "item": "M4.2 invoice filter",
+  "branch": "feat/invoice-filter",
+  "commit": "9f3c2ab",
+  "result": "pass",
+  "findings": [{"id": "C1", "severity": "medium", "status": "fixed", "summary": "Bad date crashed the filter"}],
+  "evidence": ["tests/test_filter.py"],
+  "blockers": [],
+  "questions": []
+}
+```
+
 ## Host safety
 
 Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first — say the exact command, why, what it changes and how to undo it, then wait for a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook also asks the PM before most of these commands; it never replaces asking.
