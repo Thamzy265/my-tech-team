@@ -123,7 +123,7 @@ How to verify: <numbered steps a non-developer can follow: commands to copy, wha
 
 Draft "How to verify" from the user's point of view: exact commands to copy, the URL or screen to open, and what they should see. QA runs your steps exactly as written and fixes any gaps before they reach the PM.
 
-**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open (every new finding), fixed, no_change_needed, task (only with a dated line in the plan) or accepted (only with the PM's dated decision in `docs/status.md`). No secrets or personal data.
 
 - `result`: `pass` means ready for the gates; `blocked` means you stopped (a spec gap, a missing tool); `fail` means the checks don't pass.
 - `commit`: the last commit on your branch, 7 to 40 hex characters.

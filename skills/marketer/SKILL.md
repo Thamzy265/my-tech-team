@@ -118,7 +118,7 @@ Privacy items for the PM: <none | list>
 Blockers: <none | what — who can unblock — what I need — impact>
 ```
 
-**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open (every new finding), fixed, no_change_needed, task (only with a dated line in the plan) or accepted (only with the PM's dated decision in `docs/status.md`). No secrets or personal data.
 
 - `result`: `pass` when the job is finished and the claim check is not pending; `blocked` while you wait for QA, the voice file or evidence; `fail` when a claim QA rejected is still in the draft.
 - `branch` is the one the lead named. `commit` is `null`: you have no build.
