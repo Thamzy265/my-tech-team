@@ -212,7 +212,7 @@ Blockers: <none | what — who can unblock — what I need — impact>
 
 Don't add next steps such as "tick the plan box"; the lead decides what happens next.
 
-**End every report with one `json` block**, after the template, even when you stop early. The lead checks it with a script; without a valid block the report doesn't count. Keep every key: a list may be empty, never missing. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
 
 - `result`: `fail` if any check fails. `pass` if everything you can run passes; needs-PM items and platforms you don't have stay listed as `NOT RUN`. `blocked` if something else stopped a check, such as a missing tool.
 - `findings`: your bugs. A failed criterion is at least medium. Accessibility: Blocker is high, Major is medium, Minor is low.
@@ -253,4 +253,3 @@ Don't add next steps such as "tick the plan box"; the lead decides what happens 
 | Editing the marketer's wording yourself | Fill only the "QA verdict" column; suggest wording in your evidence |
 | PM steps you didn't run in a clean shell | Run them exactly as written first |
 | Fixing the bug yourself | Report it with repro steps; the developer fixes it |
-| Free-form report | Use the template, including "Blockers: none" |

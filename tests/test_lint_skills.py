@@ -156,6 +156,12 @@ class ReportBlock(unittest.TestCase):
                 self.assertTrue(any("exactly one report block" in e for e in self.errors(role=role)))
         self.assertTrue(any("exactly one report block" in e for e in self.errors(REPORT, REPORT)))
 
+    def test_example_must_show_a_filled_blocker_and_question(self):
+        for field in ("blockers", "questions"):
+            with self.subTest(field=field):
+                self.assertTrue(any(f"report block: {field} must show a filled example" in e
+                                    for e in self.errors({**REPORT, field: []})))
+
     def test_lead_needs_no_block(self):
         self.assertEqual(self.errors(role="lead"), [])
 
