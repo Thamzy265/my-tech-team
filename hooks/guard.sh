@@ -1,19 +1,33 @@
 #!/bin/sh
 # my-tech-team guard (Claude Code PreToolUse hook for Bash).
-# Asks the PM before risky commands. It never denies and fails open:
-# if anything goes wrong it prints nothing, so normal permissions apply.
-input=$(cat 2>/dev/null) || exit 0
-# Read only the command: drop the description field, then make every line
-# of the command its own command (JSON "\n" becomes ";", "\r" and "\t" spaces).
-input=$(printf '%s' "$input" \
-  | sed -E 's/"description":[[:space:]]*"([^"\\]|\\.)*"//' \
-  | sed 's/\\n/;/g; s/\\[rt]/ /g') || exit 0
+# Risky command: the PM's session and other agents are asked first ("ask");
+# a my-tech-team agent is refused at once ("deny") with a safe alternative,
+# so it never waits for a click. An app that answers requests can set
+# MY_TECH_TEAM_GUARD=ask in the hook's environment to get "ask" there too.
+# It never answers "allow" and fails open: if anything goes wrong it prints
+# nothing, so normal permissions apply.
+LC_ALL=C
+export LC_ALL
+# guard.awk reads the JSON and leaves out words that are only data. It prints
+# who runs the command ("team" or "other"), then the command on one line.
+parsed=$(awk -f "$(dirname "$0")/guard.awk" 2>/dev/null) || exit 0
+[ -n "$parsed" ] || exit 0
+who=${parsed%%"
+"*}
+input=${parsed#*"
+"}
 
 has() { printf '%s' "$input" | grep -Eq -- "$1"; }
 hasi() { printf '%s' "$input" | grep -Eiq -- "$1"; }
 
 W='(^|[^A-Za-z0-9_./-])'   # start of a command word
 reason=""
+safe=""
+# Safe alternatives for a refused role. They go into JSON: no quotes or backslashes.
+ALT_TREE='To see or test old code, use a throwaway worktree in a temp folder (git worktree add --detach /tmp/old-code COMMIT). To clear uncommitted work, commit it first.'
+ALT_KILL='Save the PID when you start a process (server & echo $! > server.pid) and stop only that one (kill -9 $(cat server.pid)).'
+ALT_INSTALL='Use a project-local install, or ask once for this tool.'
+ALT_DELETE='Delete only inside the project or a temp folder.'
 
 # `pnpm exec`, `npm run`, `npm test` and similar run another tool, so a later -g
 # is that tool's own flag (Playwright: filter tests by name), not a global
@@ -55,16 +69,21 @@ fi
 if has "${W}rm[[:space:]]+(-[^[:space:]]+[[:space:]]+)*(-[A-Za-z]*[rR][A-Za-z]*|--recursive)" \
   && printf '%s' "$notmp" | grep -Eq -- "${W}rm[[:space:]][^|;&]*[[:space:]](\\\\\"|')?(/|~|\\\$\\{?HOME|\\.\\.(/|[[:space:]\\'\"]|\$))"; then
   reason="recursive delete outside the project"
+  safe="$ALT_DELETE"
 elif hasgit "${W}git[[:space:]]+reset[[:space:]][^|;&]*--hard"; then
   reason="git reset --hard discards uncommitted work"
+  safe="$ALT_TREE"
 elif hasgit "${W}git[[:space:]]+stash[[:space:]]+(drop|clear)" \
   || hasgit "${W}git[[:space:]]+checkout[^|;&]*[[:space:]](--([[:space:]]|\$)|\\.([[:space:]\";&|]|\$))" \
   || hasgit "${W}git[[:space:]]+restore[^|;&]*[[:space:]](--worktree|-W)" || plain_restore; then
   reason="discards uncommitted work"
+  safe="$ALT_TREE"
 elif printf '%s' "$notmp" | grep -Eq -- "${W}find[[:space:]]+(\\\\\"|')?(/|~|\\\$\\{?HOME|\\.\\.(/|[[:space:]\\'\"]|\$))([^|;&]*[[:space:]])?(-delete|-exec(dir)?[[:space:]]+rm[[:space:]])"; then
   reason="deletes files outside the project"
+  safe="$ALT_DELETE"
 elif hasgit "${W}git[[:space:]]+clean[[:space:]]+-[A-Za-z]*f"; then
   reason="git clean deletes untracked files"
+  safe="$ALT_TREE"
 elif hasgit "${W}git[[:space:]]+push[^|;&]*[[:space:]](-f|--force|--force-with-lease)([^A-Za-z-]|$)" \
   || hasgit "${W}git[[:space:]]+push[^|;&]*[[:space:]]\\+[^[:space:]\"]"; then
   reason="force-push rewrites remote history"
@@ -76,6 +95,7 @@ elif hasgit "${W}git[[:space:]]+config[[:space:]]+--global"; then
   reason="changes global git config"
 elif has "${W}(pkill|killall)[[:space:]]" || has "${W}kill[[:space:]]+(-s[[:space:]]+|-n[[:space:]]+|-)(SIG)?(9|KILL)([^A-Za-z0-9]|$)" || has "xargs[[:space:]]+kill"; then
   reason="kills processes that may not belong to this task"
+  safe="$ALT_KILL"
 elif has "simctl[[:space:]]+(erase|delete)" || has "(-wipe-data|emulator[^|;&]*-wipe)" \
   || has "${W}adb[[:space:]][^|;&]*(uninstall|pm[[:space:]]+clear)"; then
   reason="erases a simulator, emulator or app data"
@@ -92,12 +112,14 @@ elif has "${W}brew[[:space:]]+(install|uninstall|reinstall|upgrade|tap)" \
   || has "playwright[[:space:]]+install" || has "get\\.maestro\\.mobile\\.dev" \
   || has "${W}flutter[[:space:]]+upgrade" || has "${W}sdkmanager[[:space:]]"; then
   reason="installs or upgrades software on this machine"
+  safe="$ALT_INSTALL"
 elif { has "${W}(pip3?|python3?[[:space:]]+-m[[:space:]]+pip)[[:space:]]+install" \
     && ! has "${W}uv[[:space:]]+pip[[:space:]]+install"; } \
   || hasnr "${W}bun[[:space:]][^|;&]*(-g|--global)([^A-Za-z-]|$)" \
   || has "${W}(cargo|go|gem|pipx)[[:space:]]+install([[:space:]]|$)" \
   || has "${W}uv[[:space:]]+tool[[:space:]]+install"; then
   reason="installs software system-wide"
+  safe="$ALT_INSTALL"
 elif has ">>?[[:space:]]*(\\\\\")?(~|\\\$\\{?HOME\\}?)/\\.(zshrc|bashrc|bash_profile|profile|zprofile|claude/)" \
   || has "${W}defaults[[:space:]]+write" || has "${W}(chsh|launchctl)[[:space:]]"; then
   reason="changes shell, system or Claude Code settings"
@@ -108,5 +130,12 @@ elif has "${W}(chmod|chown)[[:space:]]+-R[[:space:]][^|;&]*[[:space:]](\\\\\"|')
 fi
 
 [ -z "$reason" ] && exit 0
-printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"my-tech-team guard: %s. Approve only if you expected this command."}}\n' "$reason"
+if [ "$who" = team ] && [ "${MY_TECH_TEAM_GUARD:-}" != ask ]; then
+  answer=deny
+  advice="${safe:+$safe }If you still need it, send the ask to the lead and carry on."
+else
+  answer=ask
+  advice="Approve only if you expected this command."
+fi
+printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"%s","permissionDecisionReason":"my-tech-team guard: %s. %s"}}\n' "$answer" "$reason" "$advice"
 exit 0
