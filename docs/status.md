@@ -3,10 +3,17 @@
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
 - Stage: build and test. Design: `docs/design/v0.4.0.md`
-- Gates: developer: skill text done, tools done, guard done (21f080c) · tester: tools and behaviour pass, guard test running · reviewer open · QA open · PM merge waiting
-- Failed rounds: tools 1, skill text 1
+- Gates: developer: skill text done, tools done, guard in fix round 1 · tester: tools and behaviour pass, guard failed at 21f080c · reviewer open · QA open · PM merge waiting
+- Failed rounds: tools 1, skill text 1, guard 1
 - Waiting for the PM: nothing until the gates pass
-- Next: fix what the guard tester finds, then the review of the whole branch
+- Next: merge the guard fixes and re-check them, then the review of the whole branch
+
+## 2026-12-30 — v0.4.0 guard — tester report
+- Changed: 24 tests added on `feat/v0.4.0-guard-tests` (c8ec87f); 17 are repros of open bugs. Nothing returned `allow`, and who runs a command can't be faked from the command text
+- Open findings: medium 3 (G1 the word "shutdown" is refused, G2 pip in a virtualenv is refused, G14 some risky spellings are missed), low 14. G3 to G11 and G13 are cases that the old guard caught
+- Decisions (lead): fix G1 to G15 in one round. Deferred: G16 (more text that nothing runs is flagged) and G17 (SQL written to a file and run in the same call passes) — owner: developer — due 2027-01-31
+- Not covered: a live Claude Code session; Linux (the developer checks it)
+- Blockers: none
 
 ## 2026-12-30 — v0.4.0 guard — developer report
 - Changed: guard built (4 commits) and merged (21f080c). Text that is only data no longer triggers it, a command may kill its own processes, and team agents get a refusal with a safe alternative. After the merge, `scripts/check.sh` ran 176 tests and passed
