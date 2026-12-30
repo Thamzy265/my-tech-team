@@ -84,9 +84,23 @@ You check only the items that need you. The team does the other checks.
 
 ## Safety hook
 
-This plugin contains a hook. The hook runs on your computer with your permissions. Before risky Bash commands, it makes Claude Code ask you. It never stops or allows a command by itself. In a session that cannot ask you (for example `claude -p` or CI), a command that needs your answer does not run. Other tools do not load it.
+This plugin contains a hook. The hook runs on your computer with your permissions. It examines each Bash command before the command runs. Other tools do not load the hook.
 
-The hook asks about these commands:
+When a command is risky, the answer depends on who runs it:
+
+| Who runs the command | What the hook does |
+|---|---|
+| You or the lead, in your session | It makes Claude Code ask you. |
+| A role agent (developer, tester, reviewer, QA, marketer) or the scout | It refuses the command immediately. It gives the reason and, if possible, a safe alternative. |
+| Other agents | It makes Claude Code ask you. |
+
+When a role still needs the command, the lead asks you. If you say yes, the lead runs that command in your session. The other work continues.
+
+If your application can answer permission requests, set the environment variable `MY_TECH_TEAM_GUARD` to `ask` before you start Claude Code. The hook then asks for role agents too.
+
+The hook never allows a command by itself. In a session that cannot ask you (for example `claude -p` or CI), a command that needs your answer does not run.
+
+The hook looks for these commands:
 
 - Deleting files outside the project.
 - `git reset --hard`.
@@ -94,7 +108,7 @@ The hook asks about these commands:
 - `git clean`.
 - A force-push.
 - Deleting branches or tags.
-- Killing other processes.
+- Killing other processes. A role can stop a process that it started.
 - Erasing simulators or emulators.
 - Dropping databases.
 - `sudo` or `doas`.

@@ -117,13 +117,15 @@ Later lines: rejected:
 
 ## Host safety
 
-Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first — say the exact command, why, what it changes and how to undo it, then wait for a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook also asks the PM before most of these commands; it never replaces asking.
+Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first, through the lead — say the exact command, why, what it changes and how to undo it, and never run it without a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook refuses most of these commands from a role agent at once; it never replaces asking.
 
-**Waiting for the PM's yes doesn't stop the rest.** Send the ask through the lead, carry on with work that doesn't depend on it, and list what is waiting. Never reword a command to avoid the guard hook. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
+**A refusal doesn't stop the rest.** Use the safe alternative the guard gives. If none fits, send the ask to the lead, carry on with work that doesn't depend on it, and list what is waiting. The lead asks the PM and, after a yes, runs that exact command. Never reword a command to get past the guard. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
 
 ## Blockers
 
 Report a blocker to the lead as soon as it appears; don't wait for the hand-off. Give one line each: **what** is blocking you, **who** can unblock it (developer, tester, reviewer, QA, marketer, lead or PM), **what you need**, and the **impact** if it isn't resolved. Write "Blockers: none" when there are none, so silence is never ambiguous.
+
+**Never wait for the PM.** Return each question to the lead with 2 to 4 options and your recommendation, and carry on with work that doesn't depend on it.
 
 ## Report (to the lead, who logs it in `docs/status.md`)
 
