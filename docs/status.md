@@ -3,10 +3,17 @@
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
 - Stage: build and test. Design: `docs/design/v0.4.0.md`
-- Gates: developer: skill text done, tools done, guard in build · tester: tools and behaviour tested, re-test of D7, R1 and L10 running, guard open · reviewer open · QA open · PM merge waiting
+- Gates: developer: skill text done, tools done, guard in build · tester: tools and behaviour pass, guard open · reviewer open · QA open · PM merge waiting
 - Failed rounds: tools 1, skill text 1
 - Waiting for the PM: a permission prompt from the guard developer
 - Next: merge and test the guard, then the review of the whole branch
+
+## 2026-12-30 — v0.4.0 skill text — behaviour re-test and fix round 2
+- Changed: D7, R1, L10 and new tester and marketer scenarios all passed at 39f3fef, and all five report blocks are valid. Evidence: `docs/testing/results/v0.4.0.md`. F5 and F7 (low, wording) fixed and merged; `scripts/check.sh` passed on the same files
+- Open findings: none
+- Not covered: the new F5 and F7 wording in a scenario; plugin role agents; the guard's refusal; each scenario ran once
+- For the reviewer: the six skills total 19,513 words, 10.9% more than before v0.4.0 (target: about 10%)
+- Blockers: Developer (guard) waits for a permission prompt that only the PM can answer
 
 ## 2026-12-30 — v0.4.0 tools — fix round 1
 - Changed: T1 to T8, F3 and the lead decisions fixed and merged (fe1a394). After the merge, `scripts/check.sh` ran 164 tests and passed
