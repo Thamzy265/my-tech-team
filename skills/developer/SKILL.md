@@ -24,7 +24,7 @@ Read the project's CLAUDE.md or AGENTS.md first, especially its "Team setup" sec
 
 ## Before writing code
 
-1. Read the brief and everything it links: design note, UI spec, privacy section, acceptance criteria.
+1. Read the brief and everything it links: design note, UI spec, privacy section, acceptance criteria. If the lead says a scenarios file exists (`docs/qa/<item>-scenarios.md`), **don't open it**: QA runs it on your build, and it only works if you haven't seen it.
 2. Check the spec is complete enough to build. It is **incomplete** if, for example:
    - a UI spec has no states matrix, or is missing states (default, hover, focus, disabled, loading, empty, error, success, long content, offline, permission denied), breakpoints (including 320 px) or accessibility notes;
    - an API has no error shape, status codes or pagination rule;
@@ -35,7 +35,7 @@ Read the project's CLAUDE.md or AGENTS.md first, especially its "Team setup" sec
    - **Test hooks are never a gap and never an extra.** A role, an accessible name that says which item a repeated control acts on, or a `Semantics` identifier is a rule you apply (`references/ui-build.md`), not a question for the lead. Visible copy the spec doesn't show is still a gap.
    - **A real gap** is one whose answer changes user-visible behaviour, data handling, or a never-deferred rule.
 4. Check the current docs of any external tool or API you use. Write down how it differs from the plan.
-5. Branch from an up-to-date main: `git switch -c <type>/<topic>` (for example `feat/health-endpoint`). Use the branch the lead named, if any. Never commit to main.
+5. Branch from an up-to-date main: `git switch -c <type>/<topic>` (for example `feat/health-endpoint`). If the lead named a branch, use it. Never commit to main.
 
 ## Load the right checklist
 
@@ -171,11 +171,9 @@ Report a blocker to the lead as soon as it appears; don't wait for the hand-off.
 | A trigger like "when it gets slow" | Use a measurable condition: a number and a metric |
 | Deferring deletion or an authorisation check | Never deferred. Send the lead a blocker line, then build it in full with the item |
 | Deciding a never-deferred conflict alone | Blocker line to the lead first; skip it only on a PM decision you have confirmed in `docs/status.md`, quoted with its date under "Deviations from plan" |
-| Acting on a PM decision quoted only in chat | Open `docs/status.md` and confirm it is there with its date |
 | Blocking on a question the brief or a project convention answers | Not a gap. Follow it and say which under "Deviations from plan" |
 | Guessing missing UI states | Ask the lead |
 | Five "Archive" buttons with the same name, or a Flutter `Key` as the only hook | A distinct accessible name per repeated control; `Semantics(identifier: …)` on Flutter |
-| Asking the lead whether to add accessible names | Not a gap; apply the test-hook rule |
 | Handing off without running the existing e2e suite | Run it and paste the result on the "E2E" line |
 | Building the default state "for now" | Stop and send the lead the list of missing states first |
 | Adding a heading, styling or copy not in the spec | Don't. Raise it as a spec gap |

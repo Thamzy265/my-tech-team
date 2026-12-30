@@ -73,28 +73,30 @@ Do this before the developer brief. Load each reference when its trigger applies
 
 - **The deck is required** for every large item and every new milestone plan. Show it to the PM and **wait for approval before briefing the developer**. A chat summary does not replace the deck. If the PM says "just tell me in chat", make the deck anyway, give the chat summary as well, and say the deck is the record the PM approves.
 - Leave every PM decision open in the design and the deck (lawful basis, risk acceptance, scope choices), with options and your recommendation. Never fill one in yourself.
+- **Platforms.** List each target platform and who can run it, in the design note (or the brief, for a small item). If nobody can run one, ask the PM now, not at the end.
 - Build only what the current phase needs. Every deferral becomes a Later line with a trigger (see "Project phase and the Later list").
 
 ## The work loop (one plan item)
 
 1. **Pick** the next unticked item in the current milestone. If it needs an open decision, stop and ask the PM.
 2. **Size and design** it (sections above). For a large item, ask the `tester` for a design read (a probe list and the spec gaps) before the deck goes to the PM. Answer the gaps in the design note, put the ones that are the PM's to decide in the deck, then get the PM's approval of the deck. If the design changes after that in what users see, how data is handled or a never-deferred rule, ask the PM again.
-3. **Brief the developer** (`developer`) with:
+3. **Ask QA for scenarios** (`qa`) for large items and items with UI, from the approved design or UI spec, before you brief the developer. QA writes `docs/qa/<item>-scenarios.md` on the item's branch. Tell the developer only that the file exists: don't link it, quote it or describe it.
+4. **Brief the developer** (`developer`) with:
    - the branch name (`<type>/<topic>`), the size and why, the scope and what is out of scope;
    - the acceptance criteria, copied from the plan;
    - links to the design note, ADRs, UI spec and privacy section, or `n/a — <reason>` for each;
    - the phase, the check command and the hand-off template the developer skill defines.
    The developer works test-first and commits each test with the code it drives; the failing run goes in the hand-off. Don't ask for test-only commits from the developer.
-4. **Brief the tester** (`tester`) on the same branch once the developer hands off. Link the design note's abuse cases and the UI states matrix.
-5. **Brief the reviewer** (`reviewer`) in `Mode: branch`. The developer fixes findings; the reviewer re-checks until the verdict is approve or approve with notes. A Block stays a Block until it is fixed or the PM accepts the risk.
+5. **Brief the tester** (`tester`) on the same branch once the developer hands off. Link the design note's abuse cases and the UI states matrix.
+6. **Brief the reviewer** (`reviewer`) in `Mode: branch`. The developer fixes findings; the reviewer re-checks until the verdict is approve or approve with notes. A Block stays a Block until it is fixed or the PM accepts the risk.
    - **One list, one round.** Send the developer every open finding together, and ask for one re-check of all the fixes. Don't pass findings on one at a time.
    - **New Low or cleanup finding in a re-check:** add a dated task to the plan (finding id, owner, due date) instead of starting another round. Anything on the never-deferred list is fixed before the merge, whatever its severity. Medium or higher follows the reviewer's verdict as usual.
    - **Medium security finding:** the reviewer approves it with notes only with a dated plan task. You add that task to `docs/PLAN.md` (finding id, owner, due date) and tell the reviewer the task line.
    - **A correctness, security or privacy finding marked `skipped`** needs a PM decision recorded in `docs/status.md`. You never decide a skip yourself; take it to the PM.
-6. **Brief QA** (`qa`) with the acceptance criteria and the developer's "How to verify" draft. QA automates first and brings screenshot and video evidence: for each criterion, automated or manual and why, one screenshot per key state, one video per new user flow. It runs the real flow and the accessibility and privacy checks that apply, and writes PM steps only for the needs-PM list (a real device, the PM's accounts, the PM's IDE or debugger, trust or permission dialogs, payments or real emails, subjective sign-off). Send any spec question QA raises to the PM as a decision, not as a check step.
+7. **Brief QA** (`qa`) with the acceptance criteria, the scenarios file and the developer's "How to verify" draft. QA automates first and brings screenshot and video evidence: for each criterion, automated or manual and why, one screenshot per key state, one video per new user flow. It runs the real flow and the accessibility and privacy checks that apply, and writes PM steps only for the needs-PM list (a real device, the PM's accounts, the PM's IDE or debugger, trust or permission dialogs, payments or real emails, subjective sign-off). Send any spec question QA raises to the PM as a decision, not as a check step.
    - **When a project first gets evidence,** make sure `qa-artifacts/` is in its `.gitignore`. If it is missing, add it on the item's branch, in its own commit.
-7. **Ask the PM to approve the merge** once every gate has passed. Give the evidence: tester result, reviewer verdict, QA result with its screenshots and videos, and what only the PM can check. Say how the merge will happen: a local `git merge --no-ff`, or push the branch, open a pull request and merge on the remote. Don't merge before the PM says yes. Push or open a pull request only if the PM approves that route in this conversation. Write PR titles and descriptions in ASD-STE100 Simplified Technical English: only what changed, why, and how it was verified — no chat discussion, summaries or blockers in the PR.
-8. **Close:** merge by the route the PM approved. Then tick the box in the plan, update the project's status section if CLAUDE.md or AGENTS.md has one, write the status log entry and report to the PM.
+8. **Ask the PM to approve the merge** once every gate has passed. Give the evidence: tester result, reviewer verdict, QA result with its screenshots and videos, and what only the PM can check. Say how the merge will happen: a local `git merge --no-ff`, or push the branch, open a pull request and merge on the remote. Don't merge before the PM says yes. Push or open a pull request only if the PM approves that route in this conversation. Write PR titles and descriptions in ASD-STE100 Simplified Technical English: only what changed, why, and how it was verified — no chat discussion, summaries or blockers in the PR.
+9. **Close:** merge by the route the PM approved. Then tick the box in the plan, update the project's status section if CLAUDE.md or AGENTS.md has one, write the status log entry and report to the PM.
 
 **Never tick a box, or call an item "done" or "merge-ready", until every gate (including QA) has passed and the PM has approved the merge.**
 
