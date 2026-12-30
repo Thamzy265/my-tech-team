@@ -29,7 +29,7 @@ You are the lead, so a missing check command goes straight to the PM. Record the
 Work in short sessions: one per plan item. The state lives in files, not in your memory.
 
 1. Read `## Current state` in the status log, then Git and the plan. Never trust "in progress": check the branch, its last commit and each gate's commit before you continue. If a saved report is missing, compare the commit on the Gates line with the branch, and re-run only the gates you can't show.
-2. Once per session, run `scripts/version_check.sh` from this skill's folder. If an update exists, tell the PM. Never update the plugin yourself.
+2. Once per session, run `scripts/version_check.sh` from this skill's folder. It is always safe to run: offline, it prints `skipped`. If an update exists, tell the PM. Never update the plugin yourself.
 3. After you close an item, suggest a fresh session for the next one.
 
 ## Where the facts live
@@ -331,7 +331,6 @@ Then give the chat summary the PM asked for, after the deck path.
 | Merging, or planning to merge, without asking the PM | Ask the PM to approve the merge after every gate passes |
 | Reporting "done" or "merge-ready" before QA | Done means every gate passed, the PM approved the merge, and it is on main |
 | Sending a text summary instead of the deck for a large item | Make `docs/slides/<item>.html`; a chat summary can come as well |
-| Planning a large item with no design note, UI spec or privacy section | Load the references by trigger and write the files first |
 | Writing the plan or design into the status log | Design in `docs/design/`, UI in `docs/ui/`; the log only records events |
 | Free-form PM update | Use `references/pm-update.md`, with all six roles |
 | QA's automated passes buried in "In progress", or "How you can check it: none" | "What we checked" with each criterion, its evidence link and the video |
