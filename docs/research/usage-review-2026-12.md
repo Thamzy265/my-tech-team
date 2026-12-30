@@ -51,7 +51,7 @@ Date: 28 Dec 2026. Question from the PM: with the new models and the "software f
 **Then, v0.4.0:**
 
 1. **Guard that doesn't stall.** Ignore words inside quoted text, heredocs and searches. Let a role stop its own test processes. For a background role, refuse a risky command at once with the safe alternative instead of waiting for a click; the PM's own session still gets the question.
-2. **Gates by risk.** Low risk: developer, then one independent check. Normal: today's four roles. High (sign-in, payments, personal data, data model, public API): four roles plus the security review. The PM still approves every merge.
+2. **Gates by risk.** *(Superseded 30 Dec 2026: all gates stay on for every item. See [the Agent SDK design note](../design/agent-sdk.md).)* Low risk: developer, then one independent check. Normal: today's four roles. High (sign-in, payments, personal data, data model, public API): four roles plus the security review. The PM still approves every merge.
 3. **Hidden acceptance scenarios.** QA writes them from the approved design before the build. The developer isn't told them.
 4. **Stop after two rounds.** The ladder ends at Opus `high`. A second failure means re-reading the design or splitting the item, not more effort.
 5. **Away mode.** The PM sets what may go ahead unattended. Everything else is queued in one list of decisions for the morning.

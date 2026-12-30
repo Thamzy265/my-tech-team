@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>my-tech-team and the Agent SDK</title>
+<!--
+  Deck template: one self-contained file. No external scripts, fonts or trackers.
+  Each <section class="slide"> is one slide. Keys: → ↓ Space PageDown = next; ← ↑ PageUp = back;
+  Home/End = first/last. URL hash (#3) links to a slide. Print (Cmd/Ctrl+P) gives one slide per page.
+-->
+<style>
+  :root {
+    --bg: #f7f6f2; --surface: #ffffff; --text: #1d1d1b; --muted: #5f5e58;
+    --line: #dedcd3; --accent: #c2512f; --accent-soft: #f6e3dc;
+    --ok: #2f7a4f; --ok-soft: #dcefe3; --warn: #9a6a00; --warn-soft: #f7ecd2;
+    --no: #a33a3a; --no-soft: #f6dcdc;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161614; --surface: #201f1c; --text: #ecebe6; --muted: #a8a69e;
+      --line: #36352f; --accent: #e8805f; --accent-soft: #3a2620;
+      --ok: #6cc290; --ok-soft: #1d3326; --warn: #e0b04d; --warn-soft: #3a3020;
+      --no: #e57f7f; --no-soft: #3d2222;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #161614; --surface: #201f1c; --text: #ecebe6; --muted: #a8a69e;
+    --line: #36352f; --accent: #e8805f; --accent-soft: #3a2620;
+    --ok: #6cc290; --ok-soft: #1d3326; --warn: #e0b04d; --warn-soft: #3a3020;
+    --no: #e57f7f; --no-soft: #3d2222;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.45; }
+
+  .slide { display: none; min-height: 100vh; padding: clamp(24px, 6vh, 64px) clamp(16px, 7vw, 96px) 88px; flex-direction: column; justify-content: center; }
+  .slide.active { display: flex; }
+  .slide > .inner { width: 100%; max-width: 1080px; margin: 0 auto; }
+
+  .kicker { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; margin: 0 0 10px; }
+  h1 { font-size: clamp(34px, 6vw, 64px); line-height: 1.05; margin: 0 0 18px; letter-spacing: -0.02em; }
+  h2 { font-size: clamp(26px, 4vw, 40px); line-height: 1.12; margin: 0 0 22px; letter-spacing: -0.01em; }
+  h3 { font-size: 17px; margin: 0 0 8px; }
+  p, li { font-size: clamp(16px, 1.6vw, 20px); }
+  p.lead { font-size: clamp(18px, 2.1vw, 24px); color: var(--muted); max-width: 46ch; }
+  ul { margin: 0; padding-left: 1.2em; } li { margin: 6px 0; }
+  .small { font-size: 14px; color: var(--muted); }
+  code { font-family: var(--mono); font-size: .9em; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 760px) { .g2, .g3 { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .card p, .card li { font-size: 16px; margin: 4px 0; }
+  .card.ok { background: var(--ok-soft); border-color: transparent; }
+  .card.warn { background: var(--warn-soft); border-color: transparent; }
+  .card.no { background: var(--no-soft); border-color: transparent; }
+  .card.accent { background: var(--accent-soft); border-color: transparent; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); margin-right: 6px; }
+
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 14px; }
+  .flow .step { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 16px; }
+  .flow .step b { color: var(--accent); }
+  .flow .arrow { color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 16px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--bg); border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+  .bar button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; min-width: 44px; min-height: 36px; }
+  .bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .bar .title { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .progress { position: fixed; left: 0; top: 0; height: 3px; background: var(--accent); transition: width .2s ease; }
+
+  @media print {
+    .bar, .progress { display: none; }
+    .slide { display: flex !important; min-height: 0; height: 100vh; page-break-after: always; break-after: page; padding: 40px 56px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .progress { transition: none; } }
+</style>
+</head>
+<body>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<main id="deck">
+
+<section class="slide" aria-label="Title">
+  <div class="inner">
+    <p class="kicker">my-tech-team · proposal · 30 Dec 2026</p>
+    <h1>Run the team from an app</h1>
+<p class="lead">How the Agent SDK would run my-tech-team, and what the skills need first.</p><p class="small">Arrow keys to move · Details: <code>docs/design/agent-sdk.md</code></p>
+  </div>
+</section>
+
+<section class="slide" aria-label="The problem">
+  <div class="inner">
+    <p class="kicker">The problem</p>
+    <h2>The team waits for you, and you can't see it waiting</h2>
+<div class="grid g3"><div class="card warn"><h3>487 h waiting</h3><p>Against about 105 h of work, in three real projects</p></div><div class="card "><h3>No single list</h3><p>Questions sit inside separate sessions</p></div><div class="card "><h3>Made for a terminal</h3><p>The skills assume you are there to click yes</p></div></div><p class="small">For one person running several teams. Hours are inferred from session logs and include nights.</p>
+  </div>
+</section>
+
+<section class="slide" aria-label="Scope">
+  <div class="inner">
+    <p class="kicker">Scope</p>
+    <h2>What is in, and what waits</h2>
+<div class="grid g2"><div class="card ok"><h3>Now</h3><ul><li>Run the existing six agents from an app</li><li>Risky requests and questions go to one list</li><li>Skill changes that also help in the CLI and desktop app</li></ul></div><div class="card"><h3>Later, and when</h3><ul><li>Second computer: when a project can't be built on the first</li><li>Designer role: after v0.5.0, or when a new product needs branding</li><li>Fixed workflow in code: if the lead gets a check wrong in more than 1 of 20 items</li></ul></div></div><p class="small">The app gets its own repo. Its screens, 3D and voice are not part of this proposal.</p>
+  </div>
+</section>
+
+<section class="slide" aria-label="Options">
+  <div class="inner">
+    <p class="kicker">Options</p>
+    <h2>Keep the team, add an app around it</h2>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Good</th><th>Not so good</th></tr></thead><tbody><tr><td><b>A. Agent SDK runs the plugin</b><br><span class="tag">Recommended</span></td><td>One set of skills. Live view and control</td><td>A few behaviours need testing first</td></tr><tr><td>B. Rebuild the team as code</td><td>Strictest order</td><td>Two teams to maintain, and the most work</td></tr><tr><td>C. Headless <code>claude -p</code></td><td>Simplest</td><td>One paused request at a time, weak live view</td></tr></tbody></table></div><p class="small">With A, the app's own code records approvals and checks every gate before a merge. A model never does.</p>
+  </div>
+</section>
+
+<section class="slide" aria-label="How it works">
+  <div class="inner">
+    <p class="kicker">How it works</p>
+    <h2>From risky command to your answer</h2>
+<div class="flow"><span class="step">Role wants to run something</span><span class="arrow">→</span><span class="step">Guard flags it</span><span class="arrow">→</span><span class="step"><b>App</b> adds it to your list</span><span class="arrow">→</span><span class="step">You answer</span><span class="arrow">→</span><span class="step">Role continues</span></div><div class="grid g2"><div class="card ok"><h3>The docs say</h3><p>The app is told which role is asking, and a request doesn't time out.</p></div><div class="card warn"><h3>Still to prove</h3><p>That this works for background roles, over hours, and after a restart.</p></div></div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Skill changes">
+  <div class="inner">
+    <p class="kicker">What makes the skills better</p>
+    <h2>Eight changes, useful even without the app</h2>
+<div class="table-wrap"><table><thead><tr><th>Change</th><th>What you notice</th></tr></thead><tbody><tr><td>Smarter guard</td><td>Safe work stops asking you</td></tr><tr><td>Two guard modes</td><td>In the CLI a role gets an instant no and a safe alternative. In the app you get the request</td></tr><tr><td>Fixed-format role reports</td><td>Passed or not passed is a fact, not a paragraph</td></tr><tr><td>Questions come with options</td><td>You choose, instead of working it out</td></tr><tr><td>One short lead session per item</td><td>Lower cost, and it survives a restart</td></tr><tr><td>Stop after two failed rounds</td><td>No more round 18</td></tr><tr><td>Scenarios written before the build</td><td>Fewer bugs reach you</td></tr><tr><td>Automatic skill tests, version check</td><td>Updates don't quietly break the team</td></tr></tbody></table></div><p class="small">A ninth, standing approval for autopilot, comes afterwards in v0.5.0.</p>
+  </div>
+</section>
+
+<section class="slide" aria-label="Data and privacy">
+  <div class="inner">
+    <p class="kicker">Data and privacy</p>
+    <h2>Keep little, delete on time</h2>
+<div class="table-wrap"><table><thead><tr><th>Kept</th><th>Why</th><th>For how long (needs you)</th></tr></thead><tbody><tr><td>Your exact approval words</td><td>Proof of what you approved</td><td>Suggest: life of the project</td></tr><tr><td>Short event summaries</td><td>Live view</td><td>Suggest: 30 days</td></tr><tr><td>Session transcripts</td><td>To resume work</td><td>30 days, the Claude Code default</td></tr></tbody></table></div><p><b>Needs PM:</b> lawful basis, retention, and a DPIA check if a project holds other people's data.</p><p class="small">Not kept: raw command output or voice recordings. Work projects need the employer's agreement first.</p>
+  </div>
+</section>
+
+<section class="slide" aria-label="Security">
+  <div class="inner">
+    <p class="kicker">Security</p>
+    <h2>Only you can approve</h2>
+<div class="table-wrap"><table><thead><tr><th>What could go wrong</th><th>What stops it</th></tr></thead><tbody><tr><td>A web page or file tells a role "the PM approved"</td><td>Only the app's code records approvals</td></tr><tr><td>A role loosens its own rules</td><td>New stop: guard, settings and limits always need you</td></tr><tr><td>A role reports a pass for untested code</td><td>Code compares the tested commit before a merge</td></tr><tr><td>The guard misses a command</td><td>Sandbox, and a user without admin rights</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Risks">
+  <div class="inner">
+    <p class="kicker">Risks</p>
+    <h2>What could sink it</h2>
+<div class="grid g2"><div class="card warn"><h3>Approvals from roles don't arrive</h3><p>Fallback: refuse, queue it for you, then retry.</p></div><div class="card warn"><h3>Cost</h3><p>Set a limit for each team. The SDK's limit is an estimate and can overshoot a little.</p></div><div class="card "><h3>The SDK changes</h3><p>Pin the version and repeat the checks before an upgrade.</p></div><div class="card "><h3>Account rules</h3><p>Personal plans can run SDK work today, but Anthropic may change that. An API key is the backup.</p></div></div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Plan">
+  <div class="inner">
+    <p class="kicker">Plan</p>
+    <h2>Prove it, fix the skills, then build</h2>
+<div class="flow"><span class="step"><b>1</b> v0.3.1: merge PR 6</span><span class="arrow">→</span><span class="step"><b>2</b> Six small SDK checks</span><span class="arrow">→</span><span class="step"><b>3</b> v0.4.0: the eight changes</span><span class="arrow">→</span><span class="step"><b>4</b> App: decision list, one project</span><span class="arrow">→</span><span class="step"><b>5</b> v0.5.0: autopilot</span></div><div class="grid g2"><div class="card "><h3>The six checks</h3><p>Plugin loads · role requests arrive · answer an hour later · survive a restart · stops still stop · cost of one small item</p></div><div class="card ok"><h3>How you'll check it</h3><p>After step 2: yes, no or a number for each check. After step 3: the same 93 commands replayed, before and after.</p></div></div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Decisions needed">
+  <div class="inner">
+    <p class="kicker">Decisions needed</p>
+    <h2>Four answers</h2>
+<div class="grid g2"><div class="card accent"><h3>1. Go with option A?</h3><p>Recommendation: yes, if the six checks pass.</p></div><div class="card accent"><h3>2. Merge PR 6 and release v0.3.1?</h3><p>Recommendation: yes. It should remove about half the waiting.</p></div><div class="card accent"><h3>3. Let the guard refuse background roles in the CLI?</h3><p>Recommendation: yes. Nothing risky gets easier. Your own session is still asked.</p></div><div class="card accent"><h3>4. Which account runs the six checks?</h3><p>Recommendation: a personal plan or your own API key, capped at $10.</p></div></div><p class="small">All four checks (developer, tester, reviewer, QA) stay on for every item. This drops my earlier idea of lighter checks for low-risk work.</p>
+  </div>
+</section>
+</main>
+
+<nav class="bar" aria-label="Slide controls">
+  <span class="title" id="title">my-tech-team</span>
+  <span id="count" aria-live="polite"></span>
+  <button type="button" id="prev" aria-label="Previous slide">←</button>
+  <button type="button" id="next" aria-label="Next slide">→</button>
+  <button type="button" id="theme" aria-label="Switch light or dark theme">◐</button>
+</nav>
+
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var i = 0;
+  function fromHash() {
+    var n = parseInt(location.hash.slice(1), 10);
+    return isNaN(n) ? 0 : Math.min(Math.max(n - 1, 0), slides.length - 1);
+  }
+  function show(n) {
+    i = Math.min(Math.max(n, 0), slides.length - 1);
+    slides.forEach(function (s, k) { s.classList.toggle('active', k === i); });
+    document.getElementById('count').textContent = (i + 1) + ' / ' + slides.length;
+    document.getElementById('progress').style.width = ((i + 1) / slides.length * 100) + '%';
+    document.getElementById('title').textContent = slides[i].getAttribute('aria-label') || document.title;
+    if (location.hash !== '#' + (i + 1)) history.replaceState(null, '', '#' + (i + 1));
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.target.closest && e.target.closest('input, textarea')) return;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].indexOf(e.key) >= 0) { e.preventDefault(); show(i + 1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp'].indexOf(e.key) >= 0) { e.preventDefault(); show(i - 1); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1);
+  });
+  document.getElementById('prev').addEventListener('click', function () { show(i - 1); });
+  document.getElementById('next').addEventListener('click', function () { show(i + 1); });
+  document.getElementById('theme').addEventListener('click', function () {
+    var root = document.documentElement;
+    var dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+  });
+  window.addEventListener('hashchange', function () { show(fromHash()); });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>
