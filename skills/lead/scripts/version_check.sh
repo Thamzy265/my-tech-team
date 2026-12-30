@@ -28,6 +28,8 @@ tmp=$(mktemp -d 2>/dev/null) || skip "no temporary folder"
 trap 'rm -rf "$tmp"' EXIT
 
 # Outside any project, so no repository's git config applies. No prompts, no stored credentials.
+# An inherited GIT_DIR (inside a git hook) would bring that repository back.
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
 cd / || skip "no temporary folder"
 GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' SSH_ASKPASS='' \
   git -c credential.helper= -c http.lowSpeedLimit=1 -c http.lowSpeedTime=4 \
@@ -59,8 +61,11 @@ latest=$(sed -n 's|^.*refs/tags/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$|\1|p
   sort -t . -k 1,1n -k 2,2n -k 3,3n | tail -n 1)
 [ -n "$latest" ] || skip "no release tags"
 
-newest=$(printf '%s\n%s\n' "$current" "$latest" | sort -t . -k 1,1n -k 2,2n -k 3,3n | tail -n 1)
-if [ "$current" = "$latest" ]; then
+# 0.4.0+build is 0.4.0; 0.4.0-rc1 comes before 0.4.0.
+plain=${current%%+*}
+base=${plain%%-*}
+newest=$(printf '%s\n%s\n' "$base" "$latest" | sort -t . -k 1,1n -k 2,2n -k 3,3n | tail -n 1)
+if [ "$plain" = "$latest" ]; then
   echo "version check: up to date ($current)"
 elif [ "$newest" = "$latest" ]; then
   echo "version check: update available: $current installed, $latest released"

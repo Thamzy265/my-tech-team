@@ -7,7 +7,22 @@ from pathlib import Path
 
 PLUGIN = ".claude-plugin/plugin.json"
 MARKETPLACE = ".claude-plugin/marketplace.json"
-HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\]", re.MULTILINE)
+HEADING = re.compile(r"## \[(\d+\.\d+\.\d+)\]")
+
+
+def newest_entry(text):
+    """Version of the first version heading; None if there is none or it can't be read."""
+    for line in text.splitlines():
+        if not re.match(r"##(?!#)", line):
+            continue
+        title = line[2:].strip()
+        if title.lower().startswith("[unreleased]"):
+            continue
+        if title.startswith("[") or re.search(r"\d+\.\d+", title):
+            # Never skip on to an older entry: that could hide a release.
+            match = HEADING.match(line)
+            return match.group(1) if match else None
+    return None
 
 
 def versions(root):
@@ -30,7 +45,7 @@ def versions(root):
     read(PLUGIN, lambda text: json.loads(text)["version"])
     read(MARKETPLACE, lambda text: next(
         p for p in json.loads(text)["plugins"] if p["name"] == plugin_name())["version"])
-    read("CHANGELOG.md", lambda text: next(iter(HEADING.findall(text)), None))
+    read("CHANGELOG.md", newest_entry)
     return found, errors
 
 
