@@ -48,7 +48,7 @@ function read_json(s,    n, part, i, instr, str, depth, closed, ch, j, out, wait
   for (i = 1; i <= n; i++) {
     if (instr) {
       add(part[i])
-      if (match(part[i], /\\+$/) && RLENGTH % 2 == 1) { add("\""); continue }
+      if (part[i] ~ /\\$/ && odd_backslash(part[i])) { add("\""); continue }
       str = joined_text(); instr = 0; waiting = 1
       continue
     }
@@ -59,6 +59,7 @@ function read_json(s,    n, part, i, instr, str, depth, closed, ch, j, out, wait
       else if (depth == 1 && key[1] == "agent_type") agent = unescape(str)
       else if (depth == 2 && kind[2] == "{" && key[1] == "tool_input" && key[2] == "command") cmd = unescape(str)
     }
+    gsub(/[^][{}]/, "", out)
     for (j = 1; j <= length(out); j++) {
       ch = substr(out, j, 1)
       if (ch == "{" || ch == "[") {
@@ -73,6 +74,10 @@ function read_json(s,    n, part, i, instr, str, depth, closed, ch, j, out, wait
   }
   return !instr && closed && kind[1] == "{"
 }
+
+# Is the quote after s escaped? Never use /\\+$/ or the like in this file: awk
+# retries it from every character of a long run, and the hook times out.
+function odd_backslash(s) { gsub(/\\\\/, "", s); return s ~ /\\$/ }
 
 function unescape(s,    n, part, i, p, c, h) {
   n = split(s, part, /\\/)
@@ -113,26 +118,27 @@ function encode(s) {
 }
 
 # A backslash at the end of a line joins two lines, except in some quotes. Show
-# the text both ways, so that neither reading hides a command. Kills of the
-# command's own processes are taken out here too, per reading.
+# the text both ways, so that neither reading hides a command. Harmless
+# forms of risky commands are taken out here too, per reading.
 function both_forms(s,    joined) {
-  if (s !~ /\\\n/) return own_kills(own_vars(s))
+  if (s !~ /\\\n/) return hide_harmless(s)
   joined = s; gsub(/\\\n/, "", joined)
   gsub(/\\\n/, " ", s)
-  return own_kills(own_vars(s)) "\n" own_kills(own_vars(joined))
+  return hide_harmless(s) "\n" hide_harmless(joined)
 }
+function hide_harmless(s) { return read_only(venv_pip(own_kills(own_vars(s)))) }
 
 # ---------------------------------------------------------------- quick filter
 
 # Words that at least one rule in guard.sh needs. Most commands have none, and
 # then the guard ends here. A new rule needs its word here too.
 function may_match(s,    low) {
-  if (s ~ /(^|[^A-Za-z0-9_.\/-])rm[ \t\r\n]/) return 1
+  if (s ~ /(^|[^A-Za-z0-9_.-])rm[ \t\r\n]/) return 1
   if (s ~ /find/ && s ~ /-delete|-exec/) return 1
   if (s ~ /git/ && s ~ /reset|stash|checkout|restore|clean|push|branch|tag|config/) return 1
   if (s ~ /kill|simctl|wipe|adb|sudo|doas|brew|maestro|flutter|sdkmanager/) return 1
   if (s ~ /defaults|chsh|launchctl|mkfs|shutdown|reboot|diskutil/) return 1
-  if (s ~ /curl|wget/ && s ~ /sh/) return 1
+  if (s ~ /curl|wget/ && s ~ /sh|eval|source|<\(/) return 1
   if (s ~ /npm|yarn|bun/ && s ~ /-g|global/) return 1
   if (s ~ /install/ && s ~ /playwright|pip|cargo|go|gem|uv/) return 1
   if (s ~ />/ && s ~ /zshrc|bashrc|profile|\.claude/) return 1
@@ -196,7 +202,7 @@ function pop(    x) {
 
 function new_command(x, first) {
   cur[x] = ++nc
-  stage[nc] = first; nw[nc] = 0; used[nc] = 0; opened[nc] = 0; extra[nc] = ""
+  stage[nc] = first; nw[nc] = 0; used[nc] = 0; opened[nc] = 0; assigns[nc] = 0; extra[nc] = ""
   via[nc] = ctx[x]; up[nc] = parent[x]; upw[nc] = parentw[x]
   word[x] = ""; inw[x] = 0; redir[x] = ""
 }
@@ -206,12 +212,12 @@ function end_word(x,    c, s) {
   c = cur[x]; s = word[x]
   word[x] = ""; inw[x] = 0; used[c] = 1
   if (redir[x] == ">") {
-    if (s !~ /^([0-9]+-?|-|\/dev\/(null|stdout|stderr|tty))$/) target[++ntarget] = s
+    if (s !~ /^([0-9]+-?|-|\/dev\/(null|stdout|stderr|tty))$/) { target[++ntarget] = s; writer[ntarget] = c }
     redir[x] = ""
   } else if (redir[x] == "<") {
     extra[c] = extra[c] " " s; redir[x] = ""
   } else if (nw[c] == 0 && s ~ /^[A-Za-z_][A-Za-z0-9_]*[+]?=/) {
-    return
+    assigns[c] = 1
   } else if (nw[c] == 0 && s ~ /^(if|then|else|elif|while|until|do|time|!|\{)$/) {
     opened[c] = 1
     if (s == "{") braces++
@@ -304,7 +310,8 @@ function step(s,    t, i, a, b, x) {
   if (!match(s, /[ \t\r'"\\$`#;&|()<>]/)) { plain(s); return "" }
   if (RSTART > 1) { plain(substr(s, 1, RSTART - 1)); s = substr(s, RSTART) }
   a = substr(s, 1, 1); b = substr(s, 2, 1)
-  if (a == " " || a == "\t" || a == "\r") { end_word(x); raw(a); return substr(s, 2) }
+  if (a == "\r") { bail(); return "" }
+  if (a == " " || a == "\t") { end_word(x); raw(a); return substr(s, 2) }
   if (a == "'") { raw(a); push("S"); return substr(s, 2) }
   if (a == "\"") { raw(a); push("D"); return substr(s, 2) }
   if (a == "$") return dollar(s, 0)
@@ -357,7 +364,7 @@ function step(s,    t, i, a, b, x) {
   if (a == ">") {
     match(s, /^>[>|&!]?/)
     raw(substr(s, 1, RLENGTH)); s = substr(s, RLENGTH + 1)
-    if (s ~ /^[ \t]*[>(]/) { bail(); return "" }       # output into a program
+    if (s ~ /^[ \t]*[>(|&!]/) { bail(); return "" }    # into a program, or ">>!"
     redir[x] = ">"
     return s
   }
@@ -374,6 +381,7 @@ function arithmetic(s) { return match(s, /^\(\(([^'"`\\$()]|\$[A-Za-z_])*\)\)/) 
 
 function dollar(s, indq,    b) {
   b = substr(s, 2, 1)
+  if (b == "[") { bail(); return "" }      # $[..], old arithmetic
   if (substr(s, 1, 3) == "$((") {
     if (!arithmetic(substr(s, 2))) { bail(); return "" }
     if (indq) quoted(substr(s, 1, RLENGTH + 1)); else plain(substr(s, 1, RLENGTH + 1))
@@ -409,7 +417,7 @@ function heredoc_start(s, x,    tab, d, isq) {
   else if (match(s, /^[A-Za-z0-9_.-]+/)) { d = substr(s, 1, RLENGTH); isq = 0 }
   else { bail(); return "" }
   raw(substr(s, 1, RLENGTH)); s = substr(s, RLENGTH + 1)
-  if (s !~ /^([ \t\r;&|()<>]|$)/) { bail(); return "" }
+  if (s !~ /^([ \t;&|()<>]|$)/) { bail(); return "" }
   used[cur[x]] = 1
   pendc[++npend] = cur[x]; pendx[npend] = x; pendd[npend] = d; pendt[npend] = tab; pendq[npend] = isq
   return s
@@ -425,7 +433,7 @@ function heredoc(i, li, n,    s, prev) {
     if (s == pendd[i]) {
       if (!pendq[i] && prev ~ /\\$/) { bail(); return li }
       seg[++nseg] = joined_text(); segc[nseg] = pendc[i]; segh[nseg] = 1; segw[nseg] = pendq[i]
-      if (sp > 1 && closes_early(seg[nseg])) bail()
+      if (sp > 1 && closes_early(seg[nseg], ctx[sp] == "$" && ctx[sp - 1] == "D")) bail()
       raw(line[li] (li < n ? "\n" : ""))
       return li
     }
@@ -437,16 +445,29 @@ function heredoc(i, li, n,    s, prev) {
   return li
 }
 
-# In "$(cat <<'EOF' ...)" the bash 3.2 of macOS ends the $( at the first
-# unmatched ")" of the body, and may then run what follows it.
-function closes_early(s,    b, n) {
-  if (s !~ /\)/ || s !~ /["`]|\$\(/) return 0
-  b = s
-  for (n = 0; n < 20 && gsub(/\([^()]*\)/, "", b); n++) ;
-  return b ~ /\)/
+# In $(cat <<'EOF' ...) the bash 3.2 of macOS ends the $( at the first
+# unmatched ")" of the body, and may run what follows it. Inside "..", only
+# another substitution or quote in the body can run (indq).
+function closes_early(s, indq,    b) {
+  if (s !~ /\)/ || (indq && s !~ /["`]|\$\(/)) return 0
+  if (unmatched(s)) return 1
+  b = s; gsub(/#[^\n]*/, "", b)
+  if (unmatched(b)) return 1
+  gsub(/\\./, "", s); gsub(/'[^']*'|"[^"]*"/, "", s)
+  return unmatched(s)
+}
+function unmatched(s,    n) {
+  for (n = 0; n < 20 && gsub(/\([^()]*\)/, "", s); n++) ;
+  return s ~ /\)/
 }
 
 # ---------------------------------------------------------------- what is data
+
+function git_word(c,    i) {      # the word number of the git subcommand
+  i = 2
+  while (i <= nw[c] && w[c, i] ~ /^-/) i += (w[c, i] ~ /^-[cC]$/ ? 2 : 1)
+  return i
+}
 
 # Commands that only search or print their arguments: returns the word number
 # after which quoted words are data, or 0.
@@ -456,8 +477,7 @@ function prints_args(c,    n, i, s) {
   if (s ~ /^(grep|egrep|fgrep|rg|echo|printf)$/) n = 1
   else if (s == "gh" && w[c, 2] ~ /^(pr|issue|release)$/) n = 2
   else if (s == "git") {
-    i = 2
-    while (i <= nw[c] && w[c, i] ~ /^-/) i += (w[c, i] ~ /^-[cC]$/ ? 2 : 1)
+    i = git_word(c)
     if (w[c, i] ~ /^(grep|log|commit)$/) n = i
   }
   # Options that run a program or put the text somewhere else.
@@ -469,23 +489,44 @@ function prints_args(c,    n, i, s) {
   return printsc[c] = n
 }
 
-# Commands that read their input as data and never run it.
-function reads_data(c,    s, i) {
+# Commands that read their input as data and never run it, nor write it to a
+# file that the redirect rules don't see.
+function reads_data(c,    s, i, n) {
   s = w[c, 1]
   if (stage[c] > 1 && opened[c]) return 0        # "| { cat; sh; }"
-  if (s ~ /^(cat|tee|head|tail|wc|sort|uniq|cut|tr|jq|nl|fold|column|diff|pbcopy)$/) {
-    for (i = 2; i <= nw[c]; i++) if (s == "sort" && w[c, i] ~ /^--comp/) return 0
+  if (s == "sed") return plain_sed(c)
+  if (s == "uniq") {
+    n = 0
+    for (i = 2; i <= nw[c]; i++) if (w[c, i] !~ /^-./) n++
+    return n < 2
+  }
+  if (s == "sort") {
+    for (i = 2; i <= nw[c]; i++) if (w[c, i] ~ /^(-[A-Za-z0-9]*o|--o|--comp)/) return 0
     return 1
   }
-  if (s == "sed") {                              # GNU sed can run its input
-    for (i = 2; i <= nw[c]; i++) {
-      if (w[c, i] ~ /^(-[A-Za-z]*f|--file)/) return 0
-      if (w[c, i] ~ /(^|[^A-Za-z])e([^A-Za-z]|$)/) return 0
-      if (w[c, i] ~ /[^A-Za-z0-9 ][A-Za-z0-9]*e[gpiImMw0-9]*([ ;}\n]|$)/ && w[c, i] ~ /s[^A-Za-z0-9 ]/) return 0
-    }
-    return 1
-  }
+  if (s ~ /^(cat|tee|head|tail|wc|cut|tr|jq|nl|fold|column|diff|pbcopy)$/) return 1
   return s != "echo" && s != "printf" && prints_args(c) > 0
+}
+
+# sed can write files and run commands. Only printing, deleting and a plain
+# s/a/b/ are understood.
+function plain_sed(c,    i, s, script) {
+  script = 1
+  for (i = 2; i <= nw[c]; i++) {
+    s = w[c, i]
+    if (s == "-e") script = 1
+    else if (s ~ /^-/) { if (s !~ /^-[nEru]+$/) return 0 }
+    else if (script) {
+      script = 0
+      if (s ~ /^([0-9]+|\$)?(,([0-9]+|\$))?[pdq]$/) continue
+      if (s ~ /^\/[^\/\\]*\/[pd]$/) continue
+      if (s ~ /^s\/([^\/\\]|\\.)*\/([^\/\\]|\\.)*\/[gpI0-9]*$/) continue
+      if (s ~ /^s\|([^|\\]|\\.)*\|([^|\\]|\\.)*\|[gpI0-9]*$/) continue
+      if (s ~ /^s#([^#\\]|\\.)*#([^#\\]|\\.)*#[gpI0-9]*$/) continue
+      return 0
+    }
+  }
+  return 1
 }
 
 # Does the output of command c only reach the screen, a file or a reader?
@@ -507,26 +548,54 @@ function check_blocks(    c, s) {
       for (s = c; s in nxt; s = nxt[s]) if (!reads_data(nxt[s])) { bail(); return }
 }
 
-function base(s) { sub(/\/+$/, "", s); sub(/^.*\//, "", s); return s }
+function base(s,    n, part) {
+  n = split(s, part, /\//)
+  while (n > 1 && part[n] == "") n--
+  return part[n]
+}
 
-# A file written here and run here is a command, not data.
-function check_written_files(    c, i, j, s, shell, runs, copied, all, t, first) {
+# Commands that never run a file of the project.
+function runs_nothing(c,    s) {
+  s = w[c, 1]
+  if (assigns[c]) return 0                       # PAGER=./x.sh git log
+  if (s == "git") {
+    if (w[c, 2] ~ /^-c|^--(exec|config)/) return 0
+    return w[c, git_word(c)] ~ /^(add|branch|checkout|commit|diff|fetch|grep|log|mv|pull|push|restore|rev-parse|rm|show|stash|status|switch)$/
+  }
+  if (s ~ /^(grep|egrep|fgrep|rg|gh)$/) return prints_args(c) > 0
+  if (s ~ /^(sed|sort|uniq)$/) return reads_data(c)
+  return s ~ /^(\(|\}|done|fi|esac|for|:|\[|\[\[|basename|cat|cd|chmod|cmp|column|cp|cut|date|diff|dirname|echo|exit|false|file|fold|head|jq|kill|ln|ls|mkdir|mv|nl|pbcopy|printf|pwd|rm|set|sleep|stat|tail|tee|test|touch|tr|true|wait|wc|which)$/
+}
+
+function is_document(t) { return t ~ /\.(md|mdx|txt|log|json|ya?ml|html|css|csv)$/ }
+
+# A file written here and run here is a command, not data. A document counts
+# as run if a runner names it; any other file as soon as something that may
+# run files is called at all, because "pytest" or "make" don't name them.
+function check_written_files(    c, i, j, s, shell, runs, copied, anyrun, code, all, t, first) {
   for (c = 1; c <= nc; c++) if (w[c, 1] == "tee")
-    for (i = 2; i <= nw[c]; i++) if (w[c, i] !~ /^-/) target[++ntarget] = w[c, i]
+    for (i = 2; i <= nw[c]; i++) if (w[c, i] !~ /^-/) { target[++ntarget] = w[c, i]; writer[ntarget] = c }
   if (!ntarget) return
   if (ntarget > 50) { bail(); return }
-  for (c = 1; c <= nc && !bailed; c++) {
+  for (j = 1; j <= ntarget; j++) {
+    if (target[j] ~ /(^|\/)(\.git\/hooks|\.husky|\.githooks)\//) { bail(); return }
+    # "npm test > out" writes npm's output, not text of this command.
+    if (!is_document(target[j]) && (stage[writer[j]] > 1 || !nw[writer[j]] || runs_nothing(writer[j]))) code = 1
+  }
+  for (c = 1; c <= nc; c++) {
     if (!nw[c]) continue
     s = base(w[c, 1])
     if (w[c, 1] ~ /[$*?]/) { bail(); return }
+    if (code && !runs_nothing(c)) { bail(); return }
     shell = s ~ /^((ba|z|da|k|fi|a)?sh|source|\.|eval|exec|env|sudo|doas|xargs|nohup|command|builtin|time|timeout|nice|setsid|stdbuf|caffeinate|arch|parallel|ssh|docker|psql|mysql|mariadb|sqlite3|duckdb|sqlcmd|mongosh|crontab|at|batch|osascript|make|find)$/
-    runs = shell || s ~ /^(python|node|ruby|perl|php|deno|bun|tsx|ts-node|uv|uvx|npx|bunx|npm|pnpm|yarn|go|swift|lua|Rscript|awk)[0-9.]*$/
-    if (runs) anyrun = 1
     all = extra[c]; first = ""
     for (i = 2; i <= nw[c]; i++) {
       all = all " " w[c, i]
       if (first == "" && w[c, i] !~ /^-/) first = w[c, i]
+      if (!runs_nothing(c) && base(w[c, i]) ~ /^(ba|z|da|k|fi|a)?sh$/) shell = 1     # gtimeout 5 bash x
     }
+    runs = shell || s ~ /^(python|node|ruby|perl|php|deno|bun|tsx|ts-node|uv|uvx|npx|bunx|npm|pnpm|yarn|go|swift|lua|Rscript|awk)[0-9.]*$/
+    if (runs) anyrun = 1
     if (shell && all ~ /[$*?]/) { bail(); return }
     for (j = 1; j <= ntarget; j++) {
       t = base(target[j])
@@ -538,7 +607,7 @@ function check_written_files(    c, i, j, s, shell, runs, copied, all, t, first)
       for (i = c; i in nxt; i = nxt[i]) if (!reads_data(nxt[i])) { bail(); return }
       if (!runs) continue
       # "python3 lint.py notes.md" reads the notes, it doesn't run them.
-      if (!shell && t ~ /\.(md|mdx|txt|json|ya?ml|html|css|csv)$/ && base(first) != t && !index(extra[c], t)) continue
+      if (!shell && is_document(t) && base(first) != t && !index(extra[c], t)) continue
       bail(); return
     }
   }
@@ -581,6 +650,7 @@ function flat(s) { gsub(/[\n;|&]/, " ", s); return s }
 # An unquoted heredoc still runs its $(..) and `..`: keep those. If one isn't
 # simple, keep the whole body.
 function substitutions(body,    s, out, n, x) {
+  if (body ~ /\\\n/) return body                    # may split "$("
   s = body; out = ""; n = 0
   gsub(/\\\\/, "", s); gsub(/\\[$`]/, "", s)
   while (match(s, /\$\([^()'"`\\]*\)|`[^`\\]*`/)) {
@@ -592,58 +662,137 @@ function substitutions(body,    s, out, n, x) {
   return s ~ /\$\(|`/ ? body : out
 }
 
-# ---------------------------------------------------------------- own processes
+# ---------------------------------------------------------------- harmless forms
 
-# PID=$! ... kill -9 $PID: show $PID as $!, if PID is set only once, before use.
-function own_vars(s,    full, count, rest, off, name, m, i, p, q, bare, ok, from, len) {
-  full = s; count = 0; off = 0; rest = s
-  for (name in owned) delete owned[name]
-  while (match(rest, /[A-Za-z_][A-Za-z0-9_]*="?\$!"?/)) {
-    if (++count > 100) return full
-    m = substr(rest, RSTART, RLENGTH)
-    from = off + RSTART
-    off += RSTART + RLENGTH - 1
-    rest = substr(s, off + 1)
-    if (rest !~ /^([ \t\n;&|)]|$)/) continue
-    name = m; sub(/=.*/, "", name)
-    len = length(name); bare = 0; ok = 1; p = 0
-    while (i = index(substr(s, p + 1), name)) {
-      if (++count > 100) return full
-      p += i
-      if (substr(s, p + len, 1) ~ /[A-Za-z0-9_]/ || (p > 1 && substr(s, p - 1, 1) ~ /[A-Za-z0-9_]/)) continue
-      q = (p > 1 ? substr(s, p - 1, 1) : "")
-      if (q == "$" || (q == "{" && substr(s, p - 2, 1) == "$")) { if (p < from) ok = 0 }
-      else bare++
-    }
-    if (ok && bare == 1) owned[name] = 1
-  }
-  for (name in owned) {
-    gsub("[$][{]" name "[}]", "$!", s)
-    while (match(s, "[$]" name "([^A-Za-z0-9_]|$)")) {
-      if (++count > 100) return full
-      s = substr(s, 1, RSTART - 1) "$!" substr(s, RSTART + 1 + length(name))
-    }
+# These take harmless forms of a risky command out of the text. Each looks at
+# one place at a time, in a window of limited size, and leaves the text alone
+# if there are more than 100 places.
+
+# The n characters before position p. "\001" stands for text that was cut off.
+function before(s, p, n) { return p > n + 1 ? "\001" substr(s, p - n, n) : substr(s, 1, p - 1) }
+
+function count(s, re) { return gsub(re, "", s) }
+
+# PID=$! ... kill -9 $PID: show $PID as $!. Only if PID is set once, right after
+# "&" and outside any block, and every other use is a plain $PID after that.
+function own_vars(s,    n, p, off, pre, post, name, x, y) {
+  off = 0; n = 0
+  while (match(substr(s, off + 1), /="?\$!"?/)) {
+    if (++n > 100) return s
+    p = off + RSTART; off = p + RLENGTH - 1
+    pre = before(s, p, 100); post = substr(s, off + 1, 100)
+    if (!match(pre, /&[ \t\n]*[A-Za-z_][A-Za-z0-9_]*$/)) continue
+    name = substr(pre, RSTART + 1); gsub(/[ \t\n]/, "", name)
+    if (substr(pre, 1, RSTART) ~ /&&$/ || post !~ /^[ \t]*([;\n]|&&|$)/) continue
+    x = substr(s, 1, p - 1); y = substr(s, off + 1)
+    if (count(x, "[(]") != count(x, "[)]") || count(x, "[{]") != count(x, "[}]")) continue
+    if (count(x, "\"") % 2 || count(x, "'") % 2) continue
+    if (x ~ /(^|[ \t\n;])(then|do|else|elif|case)[ \t\n]/ || x ~ /#[^\n]*$/) continue
+    # x may hold the name only once (the assignment), y only as $PID or ${PID}.
+    if (count(x, name) != 1) continue
+    gsub("[$][{]" name "[}]", "$!", y)
+    y = y "\n"
+    gsub("[$]" name "[^A-Za-z0-9_]", "&\002", y)
+    y = own_refs(y, "$" name)
+    if (index(y, name)) continue
+    s = substr(s, 1, off) substr(y, 1, length(y) - 1)
   }
   return s
+}
+# Turns every ref marked with "\002" into "$!".
+function own_refs(s, ref,    n, part, i) {
+  n = split(s, part, /\002/)      # "\002" would also split at new lines on macOS
+  for (i = 1; i <= n; i++) {
+    if (i < n) part[i] = substr(part[i], 1, length(part[i]) - length(ref) - 1) "$!" substr(part[i], length(part[i]))
+    add(part[i])
+  }
+  return joined_text()
 }
 
 # Hides "kill -9 $!", "kill -9 %1", "kill -9 $(cat x.pid)" and "pkill -P $$",
 # but only if every process in the list is the command's own.
-function own_kills(s,    full, count, own, re, out, m, rest) {
-  full = s; count = 0
-  own = "\"?([$][!$]|%[0-9]+|[$][(]cat[ \t]+\"?[^ \t\n;|&()$`\"'<>*?]+[.]pid\"?[)])\"?"
+function own_kills(s,    full, n, own, re, quiet, m, rest, tmp) {
+  full = s; n = 0
+  tmp = s; gsub(/[$](TMPDIR|[{]TMPDIR[}])/, "", tmp)
+  tmp = tmp ~ /TMPDIR/ ? "" : "([$]TMPDIR/|[$][{]TMPDIR[}]/)?"       # not if it is set here
+  own = "\"?([$][!$]|%[0-9]+|[$][(]cat[ \t]+\"?" tmp "[^ \t\n;|&()$`\"'<>*?]+[.]pid\"?[)])\"?"
   re = "(^|[^A-Za-z0-9_./-])(kill[ \t]+(-[sn][ \t]+|-)(SIG)?(9|KILL)|pkill([ \t]+-(SIG)?(9|KILL|15|TERM))?[ \t]+-P)([ \t]+" own ")+"
-  out = ""
+  # Then only output to nowhere, and the end of the command.
+  quiet = "^([ \t]*([0-9]?>>?[ \t]*/dev/null|[0-9]?>&[0-9]|&>[ \t]*/dev/null))*[ \t]*[\"']?[ \t]*([;|)\n]|&[^>]|&&|$)"
   while (match(s, re)) {
-    if (++count > 100) return full
+    if (++n > 100) { joined_text(); return full }
     m = substr(s, RSTART, RLENGTH)
     rest = substr(s, RSTART + RLENGTH)
-    out = out substr(s, 1, RSTART - 1)
-    if (rest ~ /^([ \t]*([;|&)"'}\n]|$)|[ \t]+[0-9]?[<>])/ \
-        && m !~ /cat[ \t]+"?(\/private)?\/(var\/run|run|etc|usr|opt|Library)\//)
-      out = out (m ~ /^p?kill/ ? "" : substr(m, 1, 1)) "own-process"
-    else out = out m
+    add(substr(s, 1, RSTART - 1))
+    if ((substr(rest, 1, 200) (length(rest) > 200 ? "\001" : "")) ~ quiet \
+        && m !~ /\.\.|\/\/|cat[ \t]+"?(\/private)?\/(var\/run|run|etc|usr|opt|Library)\//)
+      add((m ~ /^p?kill/ ? "" : substr(m, 1, 1)) "own-process")
+    else add(m)
     s = rest
   }
-  return out s
+  return joined_text() s
+}
+
+# Hides pip installs into a virtualenv (and "uv pip"): "pip" becomes "venv-pip".
+function venv_pip(s,    full, n, pre, rest, all, pip) {
+  full = s; n = 0; all = ""
+  while (match(s, /pip3?[ \t]+install/)) {
+    if (++n > 100) return full
+    pip = substr(s, RSTART, RLENGTH)
+    pre = all substr(s, 1, RSTART - 1); rest = substr(s, RSTART + RLENGTH)
+    all = pre (in_venv(before(pre, length(pre) + 1, 600)) && stays_in_venv(rest) ? "venv-" : "") pip
+    s = rest
+  }
+  return all s
+}
+# Options that install somewhere else, also shortened.
+function stays_in_venv(rest) {
+  rest = substr(rest, 1, 2000)
+  if (length(rest) == 2000) return 0
+  match(rest, /^[^;|&\n]*/)
+  return substr(rest, 1, RLENGTH) !~ /--(us|pref|ta|ro|br|py|sy)|[ \t"']-t/
+}
+# Is pip called through a virtualenv's python, or right after its "activate"?
+# Only "&&" and commands that can't change PATH may stand in between: with ";"
+# a failed "activate" would still run pip.
+function in_venv(pre,    venv, word, args, act) {
+  if (pre ~ /(^|[ \t\n;&|(])uv[ \t]+$/) return 1
+  word = "[A-Za-z0-9_./~-]*"
+  venv = "(" word "/)?([A-Za-z0-9_.-]*venv[A-Za-z0-9_.-]*|[.]?env)/bin/"
+  if (pre ~ ("(^|[ \t\n;&|(])\"?" venv "python[0-9.]*\"?[ \t]+-m[ \t]+$")) return 1
+  args = "([^;|&()$`<>\n'\"\\\\#]|'[^'\n]*'|\"[^\"$`\\\\\n]*\")*"
+  act = "(source|[.])[ \t]+\"?" venv "activate\"?"
+  if (!match(pre, act "([ \t]*&&[ \t]*(cd|echo|(python3?[ \t]+-m[ \t]+)?venv-pip|python3?)[ \t]" args ")*[ \t]*&&[ \t]*(python3?[ \t]+-m[ \t]+)?$")) return 0
+  pre = substr(pre, 1, RSTART - 1)
+  gsub(/[ \t]/, "", pre)
+  if (pre ~ /\|\n*$/) return 0
+  return pre ~ /(^|[;(\n]|(^|[^|])&)$/
+}
+
+# Hides commands with a risky name that only read: npm ls -g, git clean -n ...
+# The whole command must fit the pattern, up to its end.
+function read_only(s,    full, n, re, arg, end, m, rest, part, ok) {
+  full = s; n = 0
+  arg = "([ \t]+[A-Za-z0-9_@./][^ \t\n;|&()$`\"'<>\\\\]*)*"
+  end = "[ \t]*([;|&)\n\"'`]|[0-9]?[<>])"
+  re["npm"] = "^p?npm([ \t]+OPT)*[ \t]+(ls|list|root|prefix|bin|outdated)([ \t]+OPT|[ \t]+[a-z@][A-Za-z0-9_@./-]*)*"
+  gsub(/OPT/, "(-g|--global|--depth[ =][0-9]+|--json|-l|--long|--parseable)", re["npm"])
+  re["git"] = "^git[ \t]+(clean([ \t]+(-[dfqxX]*n[dfnqxX]*|-[dfqxX]+|--dry-run))+|config[ \t]+--global([ \t]+(--show-origin|--name-only))*[ \t]+(--get|--get-all|--get-regexp|--list|-l)([ \t]+(--show-origin|--name-only))*)" arg
+  re["launchctl"] = "^launchctl[ \t]+(list|print)" arg
+  while (match(s, /(^|[^A-Za-z0-9_.\/-])(p?npm|git[ \t]+(clean|config)|launchctl)[ \t]/)) {
+    if (++n > 100) { joined_text(); return full }
+    m = RSTART + (substr(s, RSTART, 1) ~ /[A-Za-z]/ && substr(s, RSTART, RLENGTH) ~ /^(p?npm|git|launchctl)/ ? 0 : 1)
+    add(substr(s, 1, m - 1)); rest = substr(s, m)
+    part = substr(rest "\n", 1, 400)
+    ok = part ~ /^git/ ? "git" : (part ~ /^l/ ? "launchctl" : "npm")
+    if (match(part, re[ok] end)) {
+      m = substr(part, 1, RLENGTH)
+      match(m, re[ok])
+      if (ok != "git" || m !~ /^git[ \t]+clean/ || m ~ /[ \t](-[dfqxX]*n|--dry-run)/) {
+        add("read-only"); s = substr(rest, RLENGTH + 1); continue
+      }
+    }
+    add(substr(rest, 1, 3)); s = substr(rest, 4)
+  }
+  return joined_text() s
 }

@@ -26,8 +26,14 @@ safe=""
 # Safe alternatives for a refused role. They go into JSON: no quotes or backslashes.
 ALT_TREE='To see or test old code, use a throwaway worktree in a temp folder (git worktree add --detach /tmp/old-code COMMIT). To clear uncommitted work, commit it first.'
 ALT_KILL='Save the PID when you start a process (server & echo $! > server.pid) and stop only that one (kill -9 $(cat server.pid)).'
-ALT_INSTALL='Use a project-local install, or ask once for this tool.'
+ALT_INSTALL='Use a project-local install (for Python: .venv/bin/python -m pip install), or ask once for this tool.'
 ALT_DELETE='Delete only inside the project or a temp folder.'
+
+# The end of a word, and a command position: the start of a command, also after
+# a quote (bash -c "reboot"), a keyword, an assignment or a wrapper like nohup.
+E="([[:space:];|&)\`\"'\\\\]|\$)"
+CMD="(^|[;&|({\`\"'!])[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|if|then|else|elif|while|until|do|time|exec|eval|nohup|command|env|xargs|nice|timeout|sudo|doas)[[:space:]]+((-[^[:space:]]*|[0-9]+[smh]?)[[:space:]]+)*|ssh[[:space:]][^|;&]*[[:space:]](\\\\\"|')?)*(/[^[:space:]\"']*/)?"
+RM="(/(usr/)?bin/)?rm"
 
 # `pnpm exec`, `npm run`, `npm test` and similar run another tool, so a later -g
 # is that tool's own flag (Playwright: filter tests by name), not a global
@@ -66,8 +72,8 @@ notmp=$input
 if ! has "(/tmp|/var/folders)/[^[:space:]\"]*\\.\\."; then
   notmp=$(printf '%s' "$input" | sed -E 's#(\\")?(/private)?(/tmp|/var/folders)/[^[:space:]"\\]+##g') || notmp=$input
 fi
-if has "${W}rm[[:space:]]+(-[^[:space:]]+[[:space:]]+)*(-[A-Za-z]*[rR][A-Za-z]*|--recursive)" \
-  && printf '%s' "$notmp" | grep -Eq -- "${W}rm[[:space:]][^|;&]*[[:space:]](\\\\\"|')?(/|~|\\\$\\{?HOME|\\.\\.(/|[[:space:]\\'\"]|\$))"; then
+if has "${W}${RM}[[:space:]]+(-[^[:space:]]+[[:space:]]+)*(-[A-Za-z]*[rR][A-Za-z]*|--recursive)" \
+  && printf '%s' "$notmp" | grep -Eq -- "${W}${RM}[[:space:]][^|;&]*[[:space:]](\\\\\"|')?(/|~|\\\$\\{?HOME|\\.\\.(/|${E}))"; then
   reason="recursive delete outside the project"
   safe="$ALT_DELETE"
 elif hasgit "${W}git[[:space:]]+reset[[:space:]][^|;&]*--hard"; then
@@ -78,13 +84,13 @@ elif hasgit "${W}git[[:space:]]+stash[[:space:]]+(drop|clear)" \
   || hasgit "${W}git[[:space:]]+restore[^|;&]*[[:space:]](--worktree|-W)" || plain_restore; then
   reason="discards uncommitted work"
   safe="$ALT_TREE"
-elif printf '%s' "$notmp" | grep -Eq -- "${W}find[[:space:]]+(\\\\\"|')?(/|~|\\\$\\{?HOME|\\.\\.(/|[[:space:]\\'\"]|\$))([^|;&]*[[:space:]])?(-delete|-exec(dir)?[[:space:]]+rm[[:space:]])"; then
+elif printf '%s' "$notmp" | grep -Eq -- "${W}find[[:space:]]+(\\\\\"|')?(/|~|\\\$\\{?HOME|\\.\\.(/|${E}))([^|;&]*[[:space:]])?(-delete|-exec(dir)?[[:space:]]+${RM}[[:space:]])"; then
   reason="deletes files outside the project"
   safe="$ALT_DELETE"
-elif hasgit "${W}git[[:space:]]+clean[[:space:]]+-[A-Za-z]*f"; then
+elif hasgit "${W}git[[:space:]]+clean[[:space:]]([^|;&]*[[:space:]])?(-[A-Za-z]*f|--force)"; then
   reason="git clean deletes untracked files"
   safe="$ALT_TREE"
-elif hasgit "${W}git[[:space:]]+push[^|;&]*[[:space:]](-f|--force|--force-with-lease)([^A-Za-z-]|$)" \
+elif hasgit "${W}git[[:space:]]+push[^|;&]*[[:space:]](-[uvqnd46]*f|--force|--force-with-lease)([^A-Za-z-]|$)" \
   || hasgit "${W}git[[:space:]]+push[^|;&]*[[:space:]]\\+[^[:space:]\"]"; then
   reason="force-push rewrites remote history"
 elif hasgit "${W}git[[:space:]]+push[^|;&]*[[:space:]](--delete|:[A-Za-z0-9])"; then
@@ -103,7 +109,9 @@ elif hasi "(psql|mysql|mariadb|sqlite3|duckdb|sqlcmd|mongosh)[^|;&]*(drop|trunca
   reason="drops or truncates database data"
 elif has "${W}(/[^[:space:]\"']*/)?(sudo|doas)[[:space:]]"; then
   reason="runs a command as administrator (sudo or doas)"
-elif has "(curl|wget)[^|]*\\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da)?sh([^A-Za-z]|$)"; then
+elif has "(curl|wget)[^|]*\\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da)?sh([^A-Za-z]|$)" \
+  || has "(^|[^A-Za-z0-9_.-])((ba|z|da|k)?sh[[:space:]]([^|;&]*[[:space:]])?-[A-Za-z]*c|eval)[[:space:]][^|;&]*(\\\$\\(|\`)[[:space:]]*(curl|wget)" \
+  || has "(^|[^A-Za-z0-9_-])((ba|z|da|k)?sh|source|\\.)[[:space:]]([^|;&]*[[:space:]])?<\\([[:space:]]*(curl|wget)"; then
   reason="pipes a download into a shell"
 elif has "${W}brew[[:space:]]+(install|uninstall|reinstall|upgrade|tap)" \
   || hasnr "${W}(npm|pnpm|yarn)[[:space:]][^|;&]*(-g|--global|global[[:space:]]+add)([^A-Za-z-]|$)" \
@@ -113,17 +121,16 @@ elif has "${W}brew[[:space:]]+(install|uninstall|reinstall|upgrade|tap)" \
   || has "${W}flutter[[:space:]]+upgrade" || has "${W}sdkmanager[[:space:]]"; then
   reason="installs or upgrades software on this machine"
   safe="$ALT_INSTALL"
-elif { has "${W}(pip3?|python3?[[:space:]]+-m[[:space:]]+pip)[[:space:]]+install" \
-    && ! has "${W}uv[[:space:]]+pip[[:space:]]+install"; } \
+elif has "${W}(pip3?|python3?[[:space:]]+-m[[:space:]]+pip)[[:space:]]+install" \
   || hasnr "${W}bun[[:space:]][^|;&]*(-g|--global)([^A-Za-z-]|$)" \
-  || has "${W}(cargo|go|gem|pipx)[[:space:]]+install([[:space:]]|$)" \
+  || has "${W}(cargo|go|gem|pipx)[[:space:]]+install${E}" \
   || has "${W}uv[[:space:]]+tool[[:space:]]+install"; then
   reason="installs software system-wide"
   safe="$ALT_INSTALL"
 elif has ">>?[[:space:]]*(\\\\\")?(~|\\\$\\{?HOME\\}?)/\\.(zshrc|bashrc|bash_profile|profile|zprofile|claude/)" \
   || has "${W}defaults[[:space:]]+write" || has "${W}(chsh|launchctl)[[:space:]]"; then
   reason="changes shell, system or Claude Code settings"
-elif has "${W}(mkfs|shutdown|reboot)([[:space:]]|$)" || has "diskutil[[:space:]]+(erase|partition)" || has "${W}dd[[:space:]]+if="; then
+elif has "${W}mkfs([[:space:]]|$)" || has "${CMD}(shutdown|reboot)${E}" || has "diskutil[[:space:]]+(erase|partition)" || has "${W}dd[[:space:]]+if="; then
   reason="can damage disks or stop this machine"
 elif has "${W}(chmod|chown)[[:space:]]+-R[[:space:]][^|;&]*[[:space:]](\\\\\"|')?(/|~|\\\$\\{?HOME)"; then
   reason="changes permissions recursively outside the project"
