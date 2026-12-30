@@ -60,7 +60,7 @@ Unit and structural tests don't prove a user can click through a flow. For anyth
 1. **For each new user flow, and each states-matrix row that can be automated, add an end-to-end test** in the project's tool: Playwright (web), Maestro (mobile) or Flutter `integration_test`, unless Team setup names another. Load `references/e2e.md` for the structure and where the files go.
 2. **Each new e2e test is seen to fail first,** on the old code, then pass on the new code, exactly as in Rules. Show both runs.
 3. **Query by role or label** (`getByRole('button', { name: 'Send invoice: #1042' })`), or by `Semantics` identifier on Flutter (`id:` in Maestro). Never by CSS class or layout position. If a control has no name, role, label or identifier, or several controls share one name, that is a test-hook bug for the developer: report it, don't work around it.
-4. **If the tool isn't installed, write the tests anyway,** complete and ready to run, and commit them. Then ask the PM once to install it (Host safety), through the lead, with the exact command, the download size, where it goes on disk and how to remove it. Mark their runs `pending install` in the report. After a yes, run them (fail-then-pass) and tell the lead to record the tool under "Approved tools" in Team setup, with the command and date, so nobody asks again.
+4. **If the tool isn't installed, write the tests anyway,** complete and ready to run, and commit them. Then ask once to install it, through the lead (Host safety), with the exact command, the download size, where it goes on disk and how to remove it. Mark their runs `pending install` in the report. After a yes, run them (fail-then-pass) and tell the lead to record the tool under "Approved tools" in Team setup, with the command and date, so nobody asks again.
 5. **If the project's rules forbid extra packages** (for example "no third-party packages"), don't decide alone and don't fall back silently to weaker tests. A dev-only test tool that never ships in the app is still the PM's decision: raise it as a blocker (what the rule says, the tool, that it stays out of the app, what is untested without it). Keep the specs written, and list the unrun flows under "Gaps not covered".
 6. **Commit the e2e tests** as `test(<scope>): <summary>`, like every other test.
 
@@ -81,7 +81,7 @@ After a yes I run the tests and ask the lead to record Playwright under "Approve
 - Use the project's test layout and its fakes or recorded fixtures. No real devices, accounts or network unless the project's rules allow them.
 - **Every new test is seen to fail on the old code, then pass on the new code. Show both runs.** For example:
   1. Run the new test on the branch: it passes. Keep the output.
-  2. Make a throwaway worktree of the old code in a temp folder: `git worktree add --detach <scratch>/old-code <merge-base>`. Write `<scratch>` as a full path under `/tmp` or `/var/folders`, not a variable: the guard hook doesn't ask there. Copy your test files into it and install the project's dependencies there if the tests need them, in an environment inside the worktree (its own `.venv` or `node_modules`), never the project's own.
+  2. Make a throwaway worktree of the old code in a temp folder: `git worktree add --detach <scratch>/old-code <merge-base>`. Write `<scratch>` as a full path under `/tmp` or `/var/folders`, not a variable, so the guard hook can see it is a temp folder. Copy your test files into it and install the project's dependencies there if the tests need them, in an environment inside the worktree (its own `.venv` or `node_modules`), never the project's own.
   3. Run the same test in that worktree: it fails. Keep the failure line. (If the old tree as a whole can't run the test, make the worktree at the branch's latest commit instead and put back only the production file under test: `git -C <scratch>/old-code checkout <merge-base> -- <production file>`.)
   4. Remove it: `git worktree remove --force <scratch>/old-code`. Your own working tree never holds old code, so there is nothing to restore.
 - **If a test passes on both old and new code**, it is not proving the change. Either rewrite it so it targets the new behaviour and fails on the old code, or keep it only as a **regression lock** and say so in the report: what behaviour it locks and why that behaviour could break later. Unjustified both-pass tests don't count towards "Added".
@@ -102,13 +102,15 @@ After a yes I run the tests and ask the lead to record Playwright under "Approve
 
 ## Host safety
 
-Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first — say the exact command, why, what it changes and how to undo it, then wait for a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook also asks the PM before most of these commands; it never replaces asking.
+Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first, through the lead — say the exact command, why, what it changes and how to undo it, and never run it without a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook refuses most of these commands from a role agent at once; it never replaces asking.
 
-**Waiting for the PM's yes doesn't stop the rest.** Send the ask through the lead, carry on with work that doesn't depend on it, and list what is waiting. Never reword a command to avoid the guard hook. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
+**A refusal doesn't stop the rest.** Use the safe alternative the guard gives. If none fits, send the ask to the lead, carry on with work that doesn't depend on it, and list what is waiting. The lead asks the PM and, after a yes, runs that exact command. Never reword a command to get past the guard. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
 
 ## Blockers
 
 Report a blocker to the lead as soon as it appears; don't wait for the hand-off. Give one line each: **what** is blocking you, **who** can unblock it (developer, tester, reviewer, QA, marketer, lead or PM), **what you need**, and the **impact** if it isn't resolved. Write "Blockers: none" when there are none, so silence is never ambiguous.
+
+**Never wait for the PM.** Return each question to the lead with 2 to 4 options and your recommendation, and carry on with work that doesn't depend on it.
 
 ## Report (to the lead, who logs it in `docs/status.md`)
 
@@ -120,7 +122,7 @@ Added: <n> tests in <files>
 E2E tests added: <n> (<tool>) in <files> — run: <fail-then-pass shown | pending install — asked PM <date> | n/a — no user flow>
 Fail-then-pass: <per test: name — failure line on old code (<commit>) — passes on new code>
 Regression locks: <none | test — behaviour locked — why it could break>
-Bugs found: <none | <id> <one line> — repro: <test name> (fails today)>
+Bugs found: <none | <id> <severity> <one line> — repro: <test name> (fails today)>
 Abuse cases covered: <n>/<n>
 UI states covered: <n>/<n>
 Gaps not covered: <none | what and why, e.g. needs a live device>
@@ -131,6 +133,27 @@ Blockers: <none | what — who can unblock — what I need — impact>
 
 Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when the change has no design note abuse cases or no UI. Don't add next steps such as "tick the plan box"; the lead decides what happens next.
 
+**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open (every new finding), fixed, no_change_needed, task (only with a dated line in the plan) or accepted (only with the PM's dated decision in `docs/status.md`). No secrets or personal data.
+
+- `result`: `pass` only when the suite passes and no bug of Medium or higher is open; `fail` otherwise; `blocked` when you couldn't finish (for example, tests are pending install).
+- `findings`: your bugs. High: data loss, a security hole or a broken main flow. Medium: wrong behaviour a user will meet. Low: the rest.
+- `commit`: the branch's last commit, with your tests, 7 to 40 hex characters. `null` only for a design read, where `pass` means the read is finished and the spec gaps go in `questions`.
+
+```json
+{
+  "report": 1,
+  "role": "tester",
+  "item": "M4.2 invoice filter",
+  "branch": "feat/invoice-filter",
+  "commit": "4d1e8b0",
+  "result": "fail",
+  "findings": [{"id": "T1", "severity": "medium", "status": "open", "summary": "An end date before the start date returns 500"}],
+  "evidence": ["tests/test_filter.py::test_end_before_start"],
+  "blockers": [{"what": "Chromium not installed", "who": "pm", "need": "A yes to the install", "impact": "2 e2e tests not run"}],
+  "questions": [{"question": "What if the end date is first?", "options": ["Show an error", "Swap the dates"], "recommendation": "Show an error"}]
+}
+```
+
 ## Common mistakes
 
 | Mistake | Fix |
@@ -139,9 +162,8 @@ Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when t
 | No e2e tests for a new user flow | Write them in the project's tool; unit tests don't cover clicking through |
 | Skipping e2e tests because the tool isn't installed | Write and commit them anyway; ask once to install, with command, size and location |
 | Silently swapping in weaker tests because of a "no packages" rule | A dev-only test tool is a PM decision; raise it as a blocker |
-| Installing a browser or tool without asking | Ask the PM once; after a yes, tell the lead to record it under "Approved tools" |
+| Installing a browser or tool without asking | Ask once, through the lead; after a yes, tell the lead to record it under "Approved tools" |
 | Selecting elements by CSS class or position | Use role, label or `Semantics` identifier; missing hooks are a bug for the developer |
-| Repeating the developer's "tests pass" | Add your own failure-path tests |
 | Only happy-path tests | Wrong method, unknown path, malformed input, missing auth |
 | A new test with no failing run | Run it against the old code and paste the failure |
 | A test that passes on old and new code, unexplained | Make it fail on the old code, or justify it as a regression lock |
@@ -149,5 +171,3 @@ Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when t
 | Checking old code out over your working tree | Use a throwaway worktree in a temp folder, then remove it |
 | Reporting bugs one at a time | Finish the probe list, then send every bug in one report |
 | Deleting or loosening a flaky test | Raise it with the lead |
-| Suggesting someone tick the plan box | Don't. The lead does that after the gates |
-| Free-form report | Use the template, including "Blockers: none" |

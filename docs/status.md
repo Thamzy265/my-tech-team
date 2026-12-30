@@ -2,10 +2,56 @@
 
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
-- Stage: build. Design: `docs/design/v0.4.0.md`
-- Gates: developer open · tester open · reviewer open · QA open · PM merge waiting
+- Stage: build and test. Design: `docs/design/v0.4.0.md`
+- Gates: developer: skill text done, tools done, guard in fix round 1 · tester: tools and behaviour pass, guard failed at 21f080c · reviewer open · QA open · PM merge waiting
+- Failed rounds: tools 1, skill text 1, guard 1
 - Waiting for the PM: nothing until the gates pass
-- Next: brief three developers (guard, skill text, tools)
+- Next: merge the guard fixes and re-check them, then the review of the whole branch
+
+## 2026-12-30 — v0.4.0 guard — tester report
+- Changed: 24 tests added on `feat/v0.4.0-guard-tests` (c8ec87f); 17 are repros of open bugs. Nothing returned `allow`, and who runs a command can't be faked from the command text
+- Open findings: medium 3 (G1 the word "shutdown" is refused, G2 pip in a virtualenv is refused, G14 some risky spellings are missed), low 14. G3 to G11 and G13 are cases that the old guard caught
+- Decisions (lead): fix G1 to G15 in one round. Deferred: G16 (more text that nothing runs is flagged) and G17 (SQL written to a file and run in the same call passes) — owner: developer — due 2027-01-31
+- Not covered: a live Claude Code session; Linux (the developer checks it)
+- Blockers: none
+
+## 2026-12-30 — v0.4.0 guard — developer report
+- Changed: guard built (4 commits) and merged (21f080c). Text that is only data no longer triggers it, a command may kill its own processes, and team agents get a refusal with a safe alternative. After the merge, `scripts/check.sh` ran 176 tests and passed
+- Accepted limits: it still matches text, so disguised spellings, a file written in one call and run in the next, and indirect files (Makefile, `package.json` scripts) get past it
+- For the reviewer: a session that the PM starts with `--agent my-tech-team:<role>` gets refusals, not questions
+- Not covered: a live Claude Code session. One earlier check run failed because `/bin/dash` crashed under load; cause unknown, not seen again
+- Blockers: none
+
+## 2026-12-30 — v0.4.0 skill text — behaviour re-test and fix round 2
+- Changed: D7, R1, L10 and new tester and marketer scenarios all passed at 39f3fef, and all five report blocks are valid. Evidence: `docs/testing/results/v0.4.0.md`. F5 and F7 (low, wording) fixed and merged; `scripts/check.sh` passed on the same files
+- Open findings: none
+- Not covered: the new F5 and F7 wording in a scenario; plugin role agents; the guard's refusal; each scenario ran once
+- For the reviewer: the six skills total 19,513 words, 10.9% more than before v0.4.0 (target: about 10%)
+- Blockers: Developer (guard) waits for a permission prompt that only the PM can answer
+
+## 2026-12-30 — v0.4.0 tools — fix round 1
+- Changed: T1 to T8, F3 and the lead decisions fixed and merged (fe1a394). After the merge, `scripts/check.sh` ran 164 tests and passed
+- Open findings: none
+- For the reviewer: a real `fail` block inside a quote or an outer fence is still read as quoted text, so a quoted `pass` beside it counts; `*.spec.*` also exempts names such as `openapi.spec.json`
+- Not covered: the evals have not run; CI on Ubuntu has not run
+- Blockers: Developer (guard) waits for a permission prompt that only the PM can answer
+
+## 2026-12-30 — v0.4.0 tools — tester report
+- Changed: tester added 40 abuse tests on `feat/v0.4.0-tests` (c5a98a2). 141 of 150 tests pass; the 9 failures are repros of open bugs
+- Open findings: medium 3 (T1 hidden submodule change, T2 report in an untagged fence is skipped, F3 test files outside the test folders make a gate stale), low 6 (T3 to T8). All sent to the developer in one round
+- Decisions (lead): a `pass` can't defer a critical or high finding to a task; accepted findings and blockers on a `pass` are printed for the lead; new `--role` check
+- Not covered: Windows, Linux, `claude plugin validate`, a full `scripts/check.sh` run by the tester
+- Blockers: none
+
+## 2026-12-30 — v0.4.0 skill text — developer and behaviour tester reports
+- Changed: skill text built and merged (85c44b1). Scenarios D1, D8, Q5, L8 and L9 passed; D7 and R1 behaved correctly but their report blocks were invalid; L10 was partial. Findings F1 (high), F2, F4 and F5 (low) fixed and merged (2c72b71); re-test open
+- Open findings: F3 (medium), moved to the tools round
+- Not covered: plugin role agents, the new guard's refusal, tester and marketer report blocks, repeat runs
+- Blockers: none
+
+## 2026-12-30 — v0.4.0 tools — developer report
+- Changed: `check_report.py`, `version_check.sh`, `lint_release.py` and four eval cases built and merged (c43ce37). `scripts/check.sh` passed after the merge. The eval cases have never been run
+- Blockers: none
 
 ## 2026-12-30 — v0.4.0 — design approved
 - Changed: the PM saw `docs/slides/agent-sdk.html` and asked for the skill changes. PM said: "lets make improvements to the current skill and then modify the software factory brief with our finding and then i will open another session to work on the app"
