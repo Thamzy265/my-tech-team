@@ -121,8 +121,7 @@ elif has "${W}brew[[:space:]]+(install|uninstall|reinstall|upgrade|tap)" \
   || has "${W}flutter[[:space:]]+upgrade" || has "${W}sdkmanager[[:space:]]"; then
   reason="installs or upgrades software on this machine"
   safe="$ALT_INSTALL"
-elif { has "${W}(pip3?|python3?[[:space:]]+-m[[:space:]]+pip)[[:space:]]+install" \
-    && ! has "${W}uv[[:space:]]+pip[[:space:]]+install"; } \
+elif has "${W}(pip3?|python3?[[:space:]]+-m[[:space:]]+pip)[[:space:]]+install" \
   || hasnr "${W}bun[[:space:]][^|;&]*(-g|--global)([^A-Za-z-]|$)" \
   || has "${W}(cargo|go|gem|pipx)[[:space:]]+install${E}" \
   || has "${W}uv[[:space:]]+tool[[:space:]]+install"; then

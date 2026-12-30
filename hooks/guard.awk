@@ -126,7 +126,7 @@ function both_forms(s,    joined) {
   gsub(/\\\n/, " ", s)
   return hide_harmless(s) "\n" hide_harmless(joined)
 }
-function hide_harmless(s) { return own_kills(own_vars(s)) }
+function hide_harmless(s) { return read_only(venv_pip(own_kills(own_vars(s)))) }
 
 # ---------------------------------------------------------------- quick filter
 
@@ -662,58 +662,137 @@ function substitutions(body,    s, out, n, x) {
   return s ~ /\$\(|`/ ? body : out
 }
 
-# ---------------------------------------------------------------- own processes
+# ---------------------------------------------------------------- harmless forms
 
-# PID=$! ... kill -9 $PID: show $PID as $!, if PID is set only once, before use.
-function own_vars(s,    full, count, rest, off, name, m, i, p, q, bare, ok, from, len) {
-  full = s; count = 0; off = 0; rest = s
-  for (name in owned) delete owned[name]
-  while (match(rest, /[A-Za-z_][A-Za-z0-9_]*="?\$!"?/)) {
-    if (++count > 100) return full
-    m = substr(rest, RSTART, RLENGTH)
-    from = off + RSTART
-    off += RSTART + RLENGTH - 1
-    rest = substr(s, off + 1)
-    if (rest !~ /^([ \t\n;&|)]|$)/) continue
-    name = m; sub(/=.*/, "", name)
-    len = length(name); bare = 0; ok = 1; p = 0
-    while (i = index(substr(s, p + 1), name)) {
-      if (++count > 100) return full
-      p += i
-      if (substr(s, p + len, 1) ~ /[A-Za-z0-9_]/ || (p > 1 && substr(s, p - 1, 1) ~ /[A-Za-z0-9_]/)) continue
-      q = (p > 1 ? substr(s, p - 1, 1) : "")
-      if (q == "$" || (q == "{" && substr(s, p - 2, 1) == "$")) { if (p < from) ok = 0 }
-      else bare++
-    }
-    if (ok && bare == 1) owned[name] = 1
-  }
-  for (name in owned) {
-    gsub("[$][{]" name "[}]", "$!", s)
-    while (match(s, "[$]" name "([^A-Za-z0-9_]|$)")) {
-      if (++count > 100) return full
-      s = substr(s, 1, RSTART - 1) "$!" substr(s, RSTART + 1 + length(name))
-    }
+# These take harmless forms of a risky command out of the text. Each looks at
+# one place at a time, in a window of limited size, and leaves the text alone
+# if there are more than 100 places.
+
+# The n characters before position p. "\001" stands for text that was cut off.
+function before(s, p, n) { return p > n + 1 ? "\001" substr(s, p - n, n) : substr(s, 1, p - 1) }
+
+function count(s, re) { return gsub(re, "", s) }
+
+# PID=$! ... kill -9 $PID: show $PID as $!. Only if PID is set once, right after
+# "&" and outside any block, and every other use is a plain $PID after that.
+function own_vars(s,    n, p, off, pre, post, name, x, y) {
+  off = 0; n = 0
+  while (match(substr(s, off + 1), /="?\$!"?/)) {
+    if (++n > 100) return s
+    p = off + RSTART; off = p + RLENGTH - 1
+    pre = before(s, p, 100); post = substr(s, off + 1, 100)
+    if (!match(pre, /&[ \t\n]*[A-Za-z_][A-Za-z0-9_]*$/)) continue
+    name = substr(pre, RSTART + 1); gsub(/[ \t\n]/, "", name)
+    if (substr(pre, 1, RSTART) ~ /&&$/ || post !~ /^[ \t]*([;\n]|&&|$)/) continue
+    x = substr(s, 1, p - 1); y = substr(s, off + 1)
+    if (count(x, "[(]") != count(x, "[)]") || count(x, "[{]") != count(x, "[}]")) continue
+    if (count(x, "\"") % 2 || count(x, "'") % 2) continue
+    if (x ~ /(^|[ \t\n;])(then|do|else|elif|case)[ \t\n]/ || x ~ /#[^\n]*$/) continue
+    # x may hold the name only once (the assignment), y only as $PID or ${PID}.
+    if (count(x, name) != 1) continue
+    gsub("[$][{]" name "[}]", "$!", y)
+    y = y "\n"
+    gsub("[$]" name "[^A-Za-z0-9_]", "&\002", y)
+    y = own_refs(y, "$" name)
+    if (index(y, name)) continue
+    s = substr(s, 1, off) substr(y, 1, length(y) - 1)
   }
   return s
+}
+# Turns every ref marked with "\002" into "$!".
+function own_refs(s, ref,    n, part, i) {
+  n = split(s, part, /\002/)      # "\002" would also split at new lines on macOS
+  for (i = 1; i <= n; i++) {
+    if (i < n) part[i] = substr(part[i], 1, length(part[i]) - length(ref) - 1) "$!" substr(part[i], length(part[i]))
+    add(part[i])
+  }
+  return joined_text()
 }
 
 # Hides "kill -9 $!", "kill -9 %1", "kill -9 $(cat x.pid)" and "pkill -P $$",
 # but only if every process in the list is the command's own.
-function own_kills(s,    full, count, own, re, out, m, rest) {
-  full = s; count = 0
-  own = "\"?([$][!$]|%[0-9]+|[$][(]cat[ \t]+\"?[^ \t\n;|&()$`\"'<>*?]+[.]pid\"?[)])\"?"
+function own_kills(s,    full, n, own, re, quiet, m, rest, tmp) {
+  full = s; n = 0
+  tmp = s; gsub(/[$](TMPDIR|[{]TMPDIR[}])/, "", tmp)
+  tmp = tmp ~ /TMPDIR/ ? "" : "([$]TMPDIR/|[$][{]TMPDIR[}]/)?"       # not if it is set here
+  own = "\"?([$][!$]|%[0-9]+|[$][(]cat[ \t]+\"?" tmp "[^ \t\n;|&()$`\"'<>*?]+[.]pid\"?[)])\"?"
   re = "(^|[^A-Za-z0-9_./-])(kill[ \t]+(-[sn][ \t]+|-)(SIG)?(9|KILL)|pkill([ \t]+-(SIG)?(9|KILL|15|TERM))?[ \t]+-P)([ \t]+" own ")+"
-  out = ""
+  # Then only output to nowhere, and the end of the command.
+  quiet = "^([ \t]*([0-9]?>>?[ \t]*/dev/null|[0-9]?>&[0-9]|&>[ \t]*/dev/null))*[ \t]*[\"']?[ \t]*([;|)\n]|&[^>]|&&|$)"
   while (match(s, re)) {
-    if (++count > 100) return full
+    if (++n > 100) { joined_text(); return full }
     m = substr(s, RSTART, RLENGTH)
     rest = substr(s, RSTART + RLENGTH)
-    out = out substr(s, 1, RSTART - 1)
-    if (rest ~ /^([ \t]*([;|&)"'}\n]|$)|[ \t]+[0-9]?[<>])/ \
-        && m !~ /cat[ \t]+"?(\/private)?\/(var\/run|run|etc|usr|opt|Library)\//)
-      out = out (m ~ /^p?kill/ ? "" : substr(m, 1, 1)) "own-process"
-    else out = out m
+    add(substr(s, 1, RSTART - 1))
+    if ((substr(rest, 1, 200) (length(rest) > 200 ? "\001" : "")) ~ quiet \
+        && m !~ /\.\.|\/\/|cat[ \t]+"?(\/private)?\/(var\/run|run|etc|usr|opt|Library)\//)
+      add((m ~ /^p?kill/ ? "" : substr(m, 1, 1)) "own-process")
+    else add(m)
     s = rest
   }
-  return out s
+  return joined_text() s
+}
+
+# Hides pip installs into a virtualenv (and "uv pip"): "pip" becomes "venv-pip".
+function venv_pip(s,    full, n, pre, rest, all, pip) {
+  full = s; n = 0; all = ""
+  while (match(s, /pip3?[ \t]+install/)) {
+    if (++n > 100) return full
+    pip = substr(s, RSTART, RLENGTH)
+    pre = all substr(s, 1, RSTART - 1); rest = substr(s, RSTART + RLENGTH)
+    all = pre (in_venv(before(pre, length(pre) + 1, 600)) && stays_in_venv(rest) ? "venv-" : "") pip
+    s = rest
+  }
+  return all s
+}
+# Options that install somewhere else, also shortened.
+function stays_in_venv(rest) {
+  rest = substr(rest, 1, 2000)
+  if (length(rest) == 2000) return 0
+  match(rest, /^[^;|&\n]*/)
+  return substr(rest, 1, RLENGTH) !~ /--(us|pref|ta|ro|br|py|sy)|[ \t"']-t/
+}
+# Is pip called through a virtualenv's python, or right after its "activate"?
+# Only "&&" and commands that can't change PATH may stand in between: with ";"
+# a failed "activate" would still run pip.
+function in_venv(pre,    venv, word, args, act) {
+  if (pre ~ /(^|[ \t\n;&|(])uv[ \t]+$/) return 1
+  word = "[A-Za-z0-9_./~-]*"
+  venv = "(" word "/)?([A-Za-z0-9_.-]*venv[A-Za-z0-9_.-]*|[.]?env)/bin/"
+  if (pre ~ ("(^|[ \t\n;&|(])\"?" venv "python[0-9.]*\"?[ \t]+-m[ \t]+$")) return 1
+  args = "([^;|&()$`<>\n'\"\\\\#]|'[^'\n]*'|\"[^\"$`\\\\\n]*\")*"
+  act = "(source|[.])[ \t]+\"?" venv "activate\"?"
+  if (!match(pre, act "([ \t]*&&[ \t]*(cd|echo|(python3?[ \t]+-m[ \t]+)?venv-pip|python3?)[ \t]" args ")*[ \t]*&&[ \t]*(python3?[ \t]+-m[ \t]+)?$")) return 0
+  pre = substr(pre, 1, RSTART - 1)
+  gsub(/[ \t]/, "", pre)
+  if (pre ~ /\|\n*$/) return 0
+  return pre ~ /(^|[;(\n]|(^|[^|])&)$/
+}
+
+# Hides commands with a risky name that only read: npm ls -g, git clean -n ...
+# The whole command must fit the pattern, up to its end.
+function read_only(s,    full, n, re, arg, end, m, rest, part, ok) {
+  full = s; n = 0
+  arg = "([ \t]+[A-Za-z0-9_@./][^ \t\n;|&()$`\"'<>\\\\]*)*"
+  end = "[ \t]*([;|&)\n\"'`]|[0-9]?[<>])"
+  re["npm"] = "^p?npm([ \t]+OPT)*[ \t]+(ls|list|root|prefix|bin|outdated)([ \t]+OPT|[ \t]+[a-z@][A-Za-z0-9_@./-]*)*"
+  gsub(/OPT/, "(-g|--global|--depth[ =][0-9]+|--json|-l|--long|--parseable)", re["npm"])
+  re["git"] = "^git[ \t]+(clean([ \t]+(-[dfqxX]*n[dfnqxX]*|-[dfqxX]+|--dry-run))+|config[ \t]+--global([ \t]+(--show-origin|--name-only))*[ \t]+(--get|--get-all|--get-regexp|--list|-l)([ \t]+(--show-origin|--name-only))*)" arg
+  re["launchctl"] = "^launchctl[ \t]+(list|print)" arg
+  while (match(s, /(^|[^A-Za-z0-9_.\/-])(p?npm|git[ \t]+(clean|config)|launchctl)[ \t]/)) {
+    if (++n > 100) { joined_text(); return full }
+    m = RSTART + (substr(s, RSTART, 1) ~ /[A-Za-z]/ && substr(s, RSTART, RLENGTH) ~ /^(p?npm|git|launchctl)/ ? 0 : 1)
+    add(substr(s, 1, m - 1)); rest = substr(s, m)
+    part = substr(rest "\n", 1, 400)
+    ok = part ~ /^git/ ? "git" : (part ~ /^l/ ? "launchctl" : "npm")
+    if (match(part, re[ok] end)) {
+      m = substr(part, 1, RLENGTH)
+      match(m, re[ok])
+      if (ok != "git" || m !~ /^git[ \t]+clean/ || m ~ /[ \t](-[dfqxX]*n|--dry-run)/) {
+        add("read-only"); s = substr(rest, RLENGTH + 1); continue
+      }
+    }
+    add(substr(rest, 1, 3)); s = substr(rest, 4)
+  }
+  return joined_text() s
 }
