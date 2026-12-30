@@ -133,7 +133,7 @@ Blockers: <none | what — who can unblock — what I need — impact>
 
 Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when the change has no design note abuse cases or no UI. Don't add next steps such as "tick the plan box"; the lead decides what happens next.
 
-**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open (every new finding), fixed, no_change_needed, task (only with a dated line in the plan) or accepted (only with the PM's dated decision in `docs/status.md`). No secrets or personal data.
 
 - `result`: `pass` only when the suite passes and no bug of Medium or higher is open; `fail` otherwise; `blocked` when you couldn't finish (for example, tests are pending install).
 - `findings`: your bugs. High: data loss, a security hole or a broken main flow. Medium: wrong behaviour a user will meet. Low: the rest.
