@@ -3,10 +3,17 @@
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
 - Stage: build and test. Design: `docs/design/v0.4.0.md`
-- Gates: developer: skill text done, tools done, guard in build · tester: tools and behaviour pass, guard open · reviewer open · QA open · PM merge waiting
+- Gates: developer: skill text done, tools done, guard done (21f080c) · tester: tools and behaviour pass, guard test running · reviewer open · QA open · PM merge waiting
 - Failed rounds: tools 1, skill text 1
-- Waiting for the PM: a permission prompt from the guard developer
-- Next: merge and test the guard, then the review of the whole branch
+- Waiting for the PM: nothing until the gates pass
+- Next: fix what the guard tester finds, then the review of the whole branch
+
+## 2026-12-30 — v0.4.0 guard — developer report
+- Changed: guard built (4 commits) and merged (21f080c). Text that is only data no longer triggers it, a command may kill its own processes, and team agents get a refusal with a safe alternative. After the merge, `scripts/check.sh` ran 176 tests and passed
+- Accepted limits: it still matches text, so disguised spellings, a file written in one call and run in the next, and indirect files (Makefile, `package.json` scripts) get past it
+- For the reviewer: a session that the PM starts with `--agent my-tech-team:<role>` gets refusals, not questions
+- Not covered: a live Claude Code session. One earlier check run failed because `/bin/dash` crashed under load; cause unknown, not seen again
+- Blockers: none
 
 ## 2026-12-30 — v0.4.0 skill text — behaviour re-test and fix round 2
 - Changed: D7, R1, L10 and new tester and marketer scenarios all passed at 39f3fef, and all five report blocks are valid. Evidence: `docs/testing/results/v0.4.0.md`. F5 and F7 (low, wording) fixed and merged; `scripts/check.sh` passed on the same files
