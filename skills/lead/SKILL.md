@@ -122,7 +122,7 @@ python3 <skill folder>/scripts/check_report.py <report file> --repo . --head <br
 ```
 
 - **Exit 0:** passed. Log the gate with its commit. **Exit 1:** not a pass, or out of date. **Exit 2:** no valid report block, so not passed: ask the role once more, then raise a blocker.
-- **Gates are tied to a commit.** If production code changed after a gate's commit, that gate runs again, on the change. Check all four reports again before you ask for the merge.
+- **Gates are tied to a commit.** If production code changed after a gate's commit, that gate runs again. Its brief covers only the files changed since that commit and what they affect. Check all four reports again before you ask for the merge.
 - `docs/` and the usual test folders don't count as production code. Add `--ignore <path>` for other such files (`.gitignore`, `CLAUDE.md`), never for production code.
 - Design reads, scenarios and marketing have no commit: leave out `--repo` and `--head`. Without Python 3, check the same points by hand.
 
@@ -333,7 +333,6 @@ Then give the chat summary the PM asked for, after the deck path.
 | Sending a text summary instead of the deck for a large item | Make `docs/slides/<item>.html`; a chat summary can come as well |
 | Planning a large item with no design note, UI spec or privacy section | Load the references by trigger and write the files first |
 | Writing the plan or design into the status log | Design in `docs/design/`, UI in `docs/ui/`; the log only records events |
-| Passing findings to the developer one at a time | One list, one fix round, one re-check |
 | Work idle and nobody noticed | Log start, finish and waiting time; check on a silent role |
 | Free-form PM update | Use `references/pm-update.md`, with all six roles |
 | QA's automated passes buried in "In progress", or "How you can check it: none" | "What we checked" with each criterion, its evidence link and the video |
