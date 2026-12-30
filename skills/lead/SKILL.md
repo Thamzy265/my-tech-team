@@ -29,7 +29,7 @@ You are the lead, so a missing check command goes straight to the PM. Record the
 Work in short sessions: one per plan item. The state lives in files, not in your memory.
 
 1. Read `## Current state` in the status log, then Git and the plan. Never trust "in progress": check the branch, its last commit and each gate's commit before you continue. If a saved report is missing, compare the commit on the Gates line with the branch, and re-run only the gates you can't show.
-2. Once per session, run `scripts/version_check.sh` from this skill's folder. It is always safe to run: offline, it prints `skipped`. If an update exists, tell the PM. Never update the plugin yourself.
+2. Once per session, run `scripts/version_check.sh` from this skill's folder. It only reads the public release tags, sends no project data and needs no approval; offline, it prints `skipped`. If an update exists, tell the PM. Never update the plugin yourself.
 3. After you close an item, suggest a fresh session for the next one.
 
 ## Where the facts live
