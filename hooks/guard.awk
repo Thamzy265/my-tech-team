@@ -127,12 +127,12 @@ function both_forms(s,    joined) {
 # Words that at least one rule in guard.sh needs. Most commands have none, and
 # then the guard ends here. A new rule needs its word here too.
 function may_match(s,    low) {
-  if (s ~ /(^|[^A-Za-z0-9_.\/-])rm[ \t\r\n]/) return 1
+  if (s ~ /(^|[^A-Za-z0-9_.-])rm[ \t\r\n]/) return 1
   if (s ~ /find/ && s ~ /-delete|-exec/) return 1
   if (s ~ /git/ && s ~ /reset|stash|checkout|restore|clean|push|branch|tag|config/) return 1
   if (s ~ /kill|simctl|wipe|adb|sudo|doas|brew|maestro|flutter|sdkmanager/) return 1
   if (s ~ /defaults|chsh|launchctl|mkfs|shutdown|reboot|diskutil/) return 1
-  if (s ~ /curl|wget/ && s ~ /sh/) return 1
+  if (s ~ /curl|wget/ && s ~ /sh|eval|source|<\(/) return 1
   if (s ~ /npm|yarn|bun/ && s ~ /-g|global/) return 1
   if (s ~ /install/ && s ~ /playwright|pip|cargo|go|gem|uv/) return 1
   if (s ~ />/ && s ~ /zshrc|bashrc|profile|\.claude/) return 1
