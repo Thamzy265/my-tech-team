@@ -3,10 +3,17 @@
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
 - Stage: build and test. Design: `docs/design/v0.4.0.md`
-- Gates: developer: skill text done, tools in fix round 1, guard in build · tester: tools and behaviour tested, guard open · reviewer open · QA open · PM merge waiting
+- Gates: developer: skill text done, tools done, guard in build · tester: tools and behaviour tested, re-test of D7, R1 and L10 running, guard open · reviewer open · QA open · PM merge waiting
 - Failed rounds: tools 1, skill text 1
-- Waiting for the PM: nothing until the gates pass
-- Next: merge the tools fixes, test the guard, re-run scenarios D7, R1 and L10, then the review of the whole branch
+- Waiting for the PM: a permission prompt from the guard developer
+- Next: merge and test the guard, then the review of the whole branch
+
+## 2026-12-30 — v0.4.0 tools — fix round 1
+- Changed: T1 to T8, F3 and the lead decisions fixed and merged (fe1a394). After the merge, `scripts/check.sh` ran 164 tests and passed
+- Open findings: none
+- For the reviewer: a real `fail` block inside a quote or an outer fence is still read as quoted text, so a quoted `pass` beside it counts; `*.spec.*` also exempts names such as `openapi.spec.json`
+- Not covered: the evals have not run; CI on Ubuntu has not run
+- Blockers: Developer (guard) waits for a permission prompt that only the PM can answer
 
 ## 2026-12-30 — v0.4.0 tools — tester report
 - Changed: tester added 40 abuse tests on `feat/v0.4.0-tests` (c5a98a2). 141 of 150 tests pass; the 9 failures are repros of open bugs
