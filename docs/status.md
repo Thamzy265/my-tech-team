@@ -2,10 +2,28 @@
 
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
-- Stage: build. Design: `docs/design/v0.4.0.md`
-- Gates: developer open · tester open · reviewer open · QA open · PM merge waiting
+- Stage: build and test. Design: `docs/design/v0.4.0.md`
+- Gates: developer: skill text done, tools in fix round 1, guard in build · tester: tools and behaviour tested, guard open · reviewer open · QA open · PM merge waiting
+- Failed rounds: tools 1, skill text 1
 - Waiting for the PM: nothing until the gates pass
-- Next: brief three developers (guard, skill text, tools)
+- Next: merge the tools fixes, test the guard, re-run scenarios D7, R1 and L10, then the review of the whole branch
+
+## 2026-12-30 — v0.4.0 tools — tester report
+- Changed: tester added 40 abuse tests on `feat/v0.4.0-tests` (c5a98a2). 141 of 150 tests pass; the 9 failures are repros of open bugs
+- Open findings: medium 3 (T1 hidden submodule change, T2 report in an untagged fence is skipped, F3 test files outside the test folders make a gate stale), low 6 (T3 to T8). All sent to the developer in one round
+- Decisions (lead): a `pass` can't defer a critical or high finding to a task; accepted findings and blockers on a `pass` are printed for the lead; new `--role` check
+- Not covered: Windows, Linux, `claude plugin validate`, a full `scripts/check.sh` run by the tester
+- Blockers: none
+
+## 2026-12-30 — v0.4.0 skill text — developer and behaviour tester reports
+- Changed: skill text built and merged (85c44b1). Scenarios D1, D8, Q5, L8 and L9 passed; D7 and R1 behaved correctly but their report blocks were invalid; L10 was partial. Findings F1 (high), F2, F4 and F5 (low) fixed and merged (2c72b71); re-test open
+- Open findings: F3 (medium), moved to the tools round
+- Not covered: plugin role agents, the new guard's refusal, tester and marketer report blocks, repeat runs
+- Blockers: none
+
+## 2026-12-30 — v0.4.0 tools — developer report
+- Changed: `check_report.py`, `version_check.sh`, `lint_release.py` and four eval cases built and merged (c43ce37). `scripts/check.sh` passed after the merge. The eval cases have never been run
+- Blockers: none
 
 ## 2026-12-30 — v0.4.0 — design approved
 - Changed: the PM saw `docs/slides/agent-sdk.html` and asked for the skill changes. PM said: "lets make improvements to the current skill and then modify the software factory brief with our finding and then i will open another session to work on the app"
