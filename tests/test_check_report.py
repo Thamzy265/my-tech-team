@@ -186,6 +186,61 @@ class FormatTest(unittest.TestCase):
                 self.assertEqual(rc, 2, out)
                 self.assertNotIn("Traceback", out)
 
+    def test_pass_cannot_defer_a_critical_or_high_finding(self):
+        for severity in ("critical", "high"):
+            with self.subTest(severity=severity):
+                self.check(markdown(report(findings=[finding(severity, "task")])), 2,
+                           "only medium or low")
+
+    def test_pass_with_a_task_for_medium_or_low(self):
+        findings = [finding("medium", "task"), finding("low", "task")]
+        out = self.check(markdown(report(findings=findings)), 0)
+        self.assertEqual(len(out.strip().splitlines()), 1, out)
+
+    def test_accepted_findings_are_listed_for_the_lead_to_confirm(self):
+        findings = [dict(finding(severity, "accepted"), id=name) for severity, name in
+                    (("critical", "C1"), ("high", "H1"), ("medium", "M1"), ("low", "L1"))]
+        out = self.check(markdown(report(findings=findings)), 0)
+        lines = [l for l in out.splitlines() if "docs/status.md" in l]
+        self.assertEqual(len(lines), 3, out)
+        for line, name in zip(lines, ("C1", "H1", "M1")):
+            self.assertIn(name, line)
+        self.assertNotIn("L1", out)
+
+    def test_blockers_on_a_pass_are_listed(self):
+        blockers = [{"what": what, "who": "pm", "need": "A yes", "impact": "Not run"}
+                    for what in ("No card", "No phone\nstale: none")]
+        out = self.check(markdown(report(blockers=blockers)), 0)
+        lines = [l for l in out.splitlines() if l.startswith("blocker")]
+        self.assertEqual(len(lines), 2, out)
+        self.assertIn("No card", lines[0])
+        self.assertEqual(len(out.strip().splitlines()), 3, out)
+
+    def test_role_option(self):
+        rc, out = run(markdown(report()), "--role", "reviewer")
+        self.assertEqual(rc, 0, out)
+        for args in (("--role", "tester"), ("--role", "boss")):
+            with self.subTest(args=args):
+                rc, out = run(markdown(report()), *args)
+                self.assertEqual(rc, 2, out)
+                self.assertIn("role", out)
+
+    def test_a_single_report_outside_a_json_fence_says_why(self):
+        data = json.dumps(report())
+        for text in ("```\n%s\n```\n" % data, "```jsonc\n// mine\n%s\n```\n" % data,
+                     "    ```json\n    %s\n    ```\n" % data):
+            with self.subTest(text=text[:10]):
+                self.check(text, 2, "```json fence")
+
+    def test_code_quoting_the_report_key_is_not_a_second_report(self):
+        for text in ('```diff\n+    "report": 1,\n```\n', '```python\nreport: int = 1\n```\n'):
+            with self.subTest(text=text[:10]):
+                self.check(text + markdown(report()), 0)
+
+    def test_stray_indented_fence_does_not_swallow_a_real_report(self):
+        text = markdown(report()) + "    ```\n\n" + markdown(report(result="fail"))
+        self.check(text, 2, "more than one")
+
 
 class StaleTest(unittest.TestCase):
     def setUp(self):
@@ -231,20 +286,43 @@ class StaleTest(unittest.TestCase):
 
     def test_code_change_is_stale_and_listed(self):
         self.write("src/app.py", "print('two')\n")
-        self.write("web/tests/t.py", "x\n")
+        self.write("web/docs/a.md", "x\n")
         self.write("docs.py", "x\n")
         self.commit("change")
         rc, out = self.check(self.base)
         self.assertEqual(rc, 1, out)
-        for name in ("src/app.py", "web/tests/t.py", "docs.py"):
+        for name in ("src/app.py", "web/docs/a.md", "docs.py"):
             self.assertIn(name, out)
 
-    def test_ignore_prefixes(self):
-        self.write("web/tests/t.py", "x\n")
-        self.write("notes/n.md", "x\n")
+    def test_ignore_a_file_or_a_folder(self):
+        self.write("web/gen/a.py", "x\n")
+        self.write("CLAUDE.md", "x\n")
         self.commit("change")
-        rc, out = self.check(self.base, "--ignore", "web/tests/", "--ignore", "notes/")
+        rc, out = self.check(self.base, "--ignore", "web/gen/", "--ignore", "CLAUDE.md")
         self.assertEqual(rc, 0, out)
+        rc, out = self.check(self.base, "--ignore", "web/gen", "--ignore", "CLAUDE.md")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("web/gen/a.py", out)
+
+    def test_test_files_and_folders_at_any_depth_are_exempt(self):
+        for name in ("test_app.py", "src/test_db.py", "pkg/db_test.go", "web/a.test.tsx",
+                     "web/a.spec.js", "web/tests/t.py", "a/b/test/t.py", "app/e2e/x.ts",
+                     "src/__tests__/x.js", "__tests__/y.js"):
+            self.write(name, "x\n")
+        self.commit("tests")
+        rc, out = self.check(self.base)
+        self.assertEqual(rc, 0, out)
+
+    def test_lookalikes_of_tests_are_production_code(self):
+        names = ("latest.py", "contest.py", "testimonials/a.js", "src/testing/a.py",
+                 "test_data.json", "attest_.py", "a.tests.js", "spec/a.rb", "src/tests",
+                 "specimen.ts", "__tests__.py", "my_tests/a.py")
+        for name in names:
+            self.write(name, "x\n")
+        self.commit("lookalikes")
+        rc, out = self.check(self.base)
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(sorted(l.strip() for l in out.strip().splitlines()[1:]), sorted(names))
 
     def test_renaming_code_into_tests_is_stale(self):
         (self.repo / "tests").mkdir()

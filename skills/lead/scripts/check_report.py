@@ -3,11 +3,12 @@
 
 The report is untrusted input. It reaches git only as a hex commit id.
 
-Usage: check_report.py [file|-] [--repo DIR --head REF] [--ignore PREFIX]...
+Usage: check_report.py [file|-] [--role ROLE] [--repo DIR --head REF] [--ignore PATH]...
 Exit 0: valid and result is pass. 1: valid but not a pass, or stale.
 Exit 2: missing or invalid report, or the commit could not be checked.
 """
 import argparse
+import fnmatch
 import json
 import os
 import re
@@ -23,8 +24,11 @@ STATUSES = ("open", "fixed", "accepted", "task", "no_change_needed")
 BLOCKING = ("critical", "high", "medium")
 KEYS = ("report", "role", "item", "branch", "commit", "result",
         "findings", "evidence", "blockers", "questions")
-ALLOWED_PREFIXES = ("docs/", "tests/", "test/", "e2e/")
-FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+# Changes to these don't make a gate stale: docs/ at the root, test folders and test files anywhere.
+TEST_FOLDERS = ("tests", "test", "e2e", "__tests__")
+TEST_NAMES = ("test_*.py", "*_test.*", "*.test.*", "*.spec.*")
+FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})(.*)$")
+REPORT_KEY = re.compile(r"""\breport["']?\s*:""")
 
 
 class Invalid(Exception):
@@ -59,20 +63,26 @@ def load(text):
         raise ValueError("nested too deeply")
 
 
-def fenced_blocks(text):
-    """Yield (language, body, closed) for every top-level fenced block."""
+def scan(lines, indented, outside):
+    """Yield (language, body, closed) for the fenced blocks in lines.
+
+    A fence indented 4 or more spaces is an indented code block in Markdown, so
+    those are a second pass over the lines outside the real blocks."""
     fence, language, body = None, "", []
-    for line in text.split("\n"):
-        line = line.rstrip("\r")
+    for line in lines:
         match = FENCE.match(line)
+        deep = bool(match) and len(match.group(1).expandtabs(4)) > 3
         if fence is None:
-            if match and not (match.group(1)[0] == "`" and "`" in match.group(2)):
-                fence = match.group(1)
-                words = match.group(2).split()
+            if (match and deep == indented
+                    and not (match.group(2)[0] == "`" and "`" in match.group(3))):
+                fence = match.group(2)
+                words = match.group(3).split()
                 language = words[0].lower() if words else ""
                 body = []
-        elif (match and match.group(1)[0] == fence[0] and len(match.group(1)) >= len(fence)
-              and not match.group(2).strip()):
+            else:
+                outside.append(line)
+        elif (match and (indented or not deep) and match.group(2)[0] == fence[0]
+              and len(match.group(2)) >= len(fence) and not match.group(3).strip()):
             yield language, "\n".join(body), True
             fence = None
         else:
@@ -81,34 +91,46 @@ def fenced_blocks(text):
         yield language, "\n".join(body), False
 
 
+def report_blocks(text):
+    """Every block, in any fence, that is or tries to be a report: (data, problem)."""
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    outside = []
+    for indented in (False, True):
+        for language, body, closed in scan(lines if not indented else outside, indented,
+                                           outside if not indented else []):
+            data, problem = None, None
+            try:
+                data = load(body)
+            except ValueError as exc:
+                attempt = language.startswith("json") or body.lstrip().startswith("{")
+                if not (attempt and REPORT_KEY.search(body)):
+                    continue
+                problem = "report block is not valid JSON: " + show(str(exc))
+            else:
+                if not (isinstance(data, dict) and "report" in data):
+                    continue
+                if not closed:
+                    problem = "report block is not closed"
+            if indented or language != "json":
+                problem = "report block must be in a ```json fence indented at most 3 spaces"
+            yield data, problem
+
+
 def find_report(text):
     if text.lstrip().startswith("{"):
         try:
             return load(text)
         except ValueError as exc:
             raise Invalid("not valid JSON: " + show(str(exc)))
-    reports, problems = [], []
-    for language, body, closed in fenced_blocks(text):
-        if language != "json":
-            continue
-        try:
-            data = load(body)
-        except ValueError as exc:
-            if '"report"' in body:
-                problems.append("report block is not valid JSON: " + show(str(exc)))
-            continue
-        if isinstance(data, dict) and "report" in data:
-            if closed:
-                reports.append(data)
-            else:
-                problems.append("report block is not closed")
-    if len(reports) + len(problems) > 1:
+    found = list(report_blocks(text))
+    if len(found) > 1:
         raise Invalid("more than one report block")
-    if problems:
-        raise Invalid(*problems)
-    if not reports:
+    if not found:
         raise Invalid("no report block found")
-    return reports[0]
+    data, problem = found[0]
+    if problem:
+        raise Invalid(problem)
+    return data
 
 
 def is_text(value):
@@ -188,9 +210,13 @@ def validate(data):
                 problems.append("%s[%d]: %s" % (key, index, message))
     if not problems and data["result"] == "pass":
         for item in data["findings"]:
-            if item["status"] == "open" and item["severity"] in BLOCKING:
-                problems.append("result: pass with an open %s finding %s"
-                                % (item["severity"], show(item["id"])))
+            severity, status = item["severity"], item["status"]
+            if status == "open" and severity in BLOCKING:
+                problems.append("pass is not allowed with an open %s finding %s"
+                                % (severity, show(item["id"])))
+            elif status == "task" and severity in ("critical", "high"):
+                problems.append("pass is not allowed with %s finding %s marked task: "
+                                "only medium or low can be deferred" % (severity, show(item["id"])))
     if problems:
         raise Invalid(*problems)
 
@@ -211,11 +237,28 @@ def resolve(repo, ref):
     return proc.stdout.decode().strip() if proc.returncode == 0 else None
 
 
+def resolve_head(repo, head):
+    """A branch wins over a tag of the same name; a commit id or HEAD still works."""
+    if head.startswith("-"):
+        return None
+    return resolve(repo, "refs/heads/" + head) or resolve(repo, head)
+
+
+def exempt(name, ignore):
+    """True if a change to this repository path leaves a gate valid."""
+    parts = name.split("/")
+    return ((len(parts) > 1 and parts[0] == "docs")
+            or any(folder in TEST_FOLDERS for folder in parts[:-1])
+            or any(fnmatch.fnmatchcase(parts[-1], pattern) for pattern in TEST_NAMES)
+            or any(name == path or (path.endswith("/") and name.startswith(path))
+                   for path in ignore))
+
+
 def stale_reasons(commit, repo, head, ignore):
     """Why the gate at `commit` no longer covers `head`; empty when it does."""
     if git(repo, "rev-parse", "--git-dir").returncode != 0:
         raise Invalid("not a git repository: " + show(repo))
-    head_sha = None if head.startswith("-") else resolve(repo, head)
+    head_sha = resolve_head(repo, head)
     if head_sha is None:
         raise Invalid("unknown head: " + show(head))
     if commit is None:
@@ -229,12 +272,13 @@ def stale_reasons(commit, repo, head, ignore):
         return ["stale: commit %s is not an ancestor of %s" % (commit, show(head))]
     if ancestor != 0:
         raise Invalid("git could not compare %s with %s" % (commit, show(head)))
-    diff = git(repo, "diff-tree", "-r", "-z", "--no-renames", "--name-only", sha, head_sha)
+    # --ignore-submodules=none: .gitmodules or .git/config must not hide a submodule bump.
+    diff = git(repo, "diff-tree", "-r", "-z", "--no-renames", "--name-only",
+               "--ignore-submodules=none", sha, head_sha)
     if diff.returncode != 0:
         raise Invalid("git could not list the files changed since " + commit)
-    prefixes = ALLOWED_PREFIXES + tuple(ignore)
     names = [n.decode("utf-8", "surrogateescape") for n in diff.stdout.split(b"\0") if n]
-    changed = [n for n in names if not n.startswith(prefixes)]
+    changed = [n for n in names if not exempt(n, ignore)]
     if not changed:
         return []
     return ["stale: changed since %s:" % commit] + ["  " + show(n) for n in changed]
@@ -257,9 +301,25 @@ def read(path):
         raise Invalid("report is not UTF-8 text")
 
 
+def notes(data):
+    """What the lead must still look at in a report that says pass."""
+    for item in data["findings"]:
+        if item["status"] == "accepted" and item["severity"] in BLOCKING:
+            yield ("confirm: accepted %s finding %s needs the PM's dated decision in docs/status.md"
+                   % (item["severity"], show(item["id"])))
+    for item in data["blockers"]:
+        yield ("blocker on a pass: %s (who: %s; need: %s)"
+               % (show(item["what"]), show(item["who"]), show(item["need"])))
+
+
 def run(args):
     data = find_report(read(args.file))
     validate(data)
+    if args.role and data["role"] != args.role:
+        raise Invalid("role: expected a %s report, got %s" % (args.role, data["role"]))
+    if data["result"] == "pass":
+        for line in notes(data):
+            print(line)
     reasons = []
     if data["result"] != "pass":
         reasons.append("not passed: result is " + data["result"])
@@ -275,15 +335,17 @@ def run(args):
 def main(argv):
     parser = argparse.ArgumentParser(description="Check a my-tech-team role report.")
     parser.add_argument("file", nargs="?", default="-", help="report file, or - for stdin")
+    parser.add_argument("--role", choices=ROLES, help="the role the report must be from")
     parser.add_argument("--repo", help="repository to check the commit in")
     parser.add_argument("--head", help="ref the gate must still cover")
-    parser.add_argument("--ignore", action="append", default=[], metavar="PREFIX",
-                        help="path prefix whose changes do not make a gate stale")
+    parser.add_argument("--ignore", action="append", default=[], metavar="PATH",
+                        help="a file, or a folder ending in /, whose changes do not make "
+                             "a gate stale")
     args = parser.parse_args(argv)
     if (args.repo is None) != (args.head is None):
         parser.error("--repo and --head go together")
     if "" in args.ignore:
-        parser.error("--ignore needs a non-empty prefix")
+        parser.error("--ignore needs a path")
     try:
         return run(args)
     except Invalid as exc:

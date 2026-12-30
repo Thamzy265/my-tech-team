@@ -65,6 +65,18 @@ class VersionCheckTest(unittest.TestCase):
         self.assertEqual(self.run_check(),
                          "version check: up to date (0.4.0 installed, newest release 0.3.0)")
 
+    def test_pre_release_and_build_versions(self):
+        cases = {
+            "0.4.0-rc1": "version check: up to date (0.4.0-rc1 installed, newest release 0.3.0)",
+            "0.3.0+build.1": "version check: up to date (0.3.0+build.1)",
+            "0.2.0-rc1": "version check: update available: 0.2.0-rc1 installed, 0.3.0 released",
+        }
+        self.tags("v0.3.0")
+        for version, line in cases.items():
+            with self.subTest(version=version):
+                self.manifest(version=version)
+                self.assertEqual(self.run_check(), line)
+
     def test_only_lists_tags_of_the_plugin_repository(self):
         self.tags("v0.3.0")
         self.run_check()

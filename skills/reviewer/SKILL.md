@@ -150,7 +150,7 @@ Blockers: <none | what — who can unblock — what I need — impact>
 **End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
 
 - `result`: `pass` for approve or approve with notes, `fail` for Block, `blocked` when you couldn't finish the review.
-- `status`: `task` for a finding with a dated plan task; `accepted` for one marked `skipped` or covered by a PM risk decision. A Medium or higher that is still `open` can't go with `pass`.
+- `status`: `task` for a finding with a dated plan task; `accepted` for one marked `skipped` or covered by a PM risk decision. A Medium or higher that is still `open`, or a High or Critical marked `task`, can't go with `pass`.
 - `commit`: the commit you reviewed (main's, in feature mode), 7 to 40 hex characters.
 
 ```json

@@ -117,14 +117,15 @@ Do this before the developer brief. Load each reference when its trigger applies
 A gate has passed only when its report passes the check. Save it as `qa-artifacts/reports/<item>/<role>.md` (git-ignored), over that role's older one, and run `scripts/check_report.py` from this skill's folder:
 
 ```bash
-python3 <skill folder>/scripts/check_report.py <report file> --repo . --head <branch>
+python3 <skill folder>/scripts/check_report.py <report file> --role <role> --repo . --head <branch>
 ```
 
 - **Before the first report,** make sure `qa-artifacts/` is in the project's `.gitignore`. If it is missing, add it on the item's branch, in its own commit.
-- **Exit 0:** passed. Log the gate with its commit. **Exit 1:** not a pass, or out of date. **Exit 2:** no valid report block, so not passed: ask the role once more, then raise a blocker.
+- **Exit 0:** passed. Log the gate with its commit. **Exit 1:** not a pass, or out of date. **Exit 2:** no valid report block from that role, so not passed: ask the role once more, then raise a blocker.
+- **Read the lines above the result.** `confirm:` names an accepted finding: open `docs/status.md` and check the PM's dated decision, or the gate has not passed. `blocker on a pass:` names a blocker to clear or report.
 - **Gates are tied to a commit.** If production code changed after a gate's commit, that gate runs again. Its brief covers only the files changed since that commit and what they affect. Check all four reports again before you ask for the merge.
-- `docs/` and the usual test folders don't count as production code. Add `--ignore <path>` for other such files (`.gitignore`, `CLAUDE.md`), never for production code.
-- Design reads, scenarios and marketing have no commit: leave out `--repo` and `--head`. Without Python 3, check the same points by hand.
+- These don't count as production code: `docs/` at the root; `tests/`, `test/`, `e2e/` and `__tests__/` folders at any depth; files named `test_*.py`, `*_test.*`, `*.test.*` or `*.spec.*`. If the project ships code from such a path, don't rely on this: run the gate again when it changes. Add `--ignore <path>` (one file, or a folder ending in `/`) for other such files (`.gitignore`, `CLAUDE.md`), never for production code.
+- Design reads, scenarios and marketing have no commit: leave out `--repo` and `--head`, not `--role`. Without Python 3, check the same points by hand.
 
 ### Two failed rounds, then stop
 
