@@ -118,7 +118,7 @@ Privacy items for the PM: <none | list>
 Blockers: <none | what — who can unblock — what I need — impact>
 ```
 
-**End every report with one `json` block**, after the template, even when you stop early. The lead checks it with a script; without a valid block the report doesn't count. Keep every key: a list may be empty, never missing. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
 
 - `result`: `pass` when the job is finished and the claim check is not pending; `blocked` while you wait for QA, the voice file or evidence; `fail` when a claim QA rejected is still in the draft.
 - `branch` is the one the lead named. `commit` is `null`: you have no build.
@@ -134,7 +134,7 @@ Blockers: <none | what — who can unblock — what I need — impact>
   "findings": [],
   "evidence": ["docs/marketing/launches/2.3.md#claims"],
   "blockers": [{"what": "Claim check pending", "who": "qa", "need": "Verdicts for 1 claim", "impact": "The draft can't go to the PM"}],
-  "questions": []
+  "questions": [{"question": "What leads the post?", "options": ["PDF export", "Time saved"], "recommendation": "PDF export"}]
 }
 ```
 
@@ -151,4 +151,3 @@ Blockers: <none | what — who can unblock — what I need — impact>
 | Handing the draft to the PM before QA's claim check | Send it to QA first; it goes on only when `QA claim check:` is not pending and every reword/remove is reworked |
 | Publishing "just a draft" to social media | Never publish |
 | A launch screenshot showing a real email, token or customer record | Use only QA's committed screenshots with synthetic data; ask QA for a clean one |
-| Free-form report | Use the template, including "Blockers: none" |

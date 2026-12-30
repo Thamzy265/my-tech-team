@@ -133,7 +133,7 @@ Blockers: <none | what — who can unblock — what I need — impact>
 
 Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when the change has no design note abuse cases or no UI. Don't add next steps such as "tick the plan box"; the lead decides what happens next.
 
-**End every report with one `json` block**, after the template, even when you stop early. The lead checks it with a script; without a valid block the report doesn't count. Keep every key: a list may be empty, never missing. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
 
 - `result`: `pass` only when the suite passes and no bug of Medium or higher is open; `fail` otherwise; `blocked` when you couldn't finish (for example, tests are pending install).
 - `findings`: your bugs. High: data loss, a security hole or a broken main flow. Medium: wrong behaviour a user will meet. Low: the rest.
@@ -149,8 +149,8 @@ Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when t
   "result": "fail",
   "findings": [{"id": "T1", "severity": "medium", "status": "open", "summary": "An end date before the start date returns 500"}],
   "evidence": ["tests/test_filter.py::test_end_before_start"],
-  "blockers": [],
-  "questions": []
+  "blockers": [{"what": "Chromium not installed", "who": "pm", "need": "A yes to the install", "impact": "2 e2e tests not run"}],
+  "questions": [{"question": "What if the end date is first?", "options": ["Show an error", "Swap the dates"], "recommendation": "Show an error"}]
 }
 ```
 
@@ -164,7 +164,6 @@ Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when t
 | Silently swapping in weaker tests because of a "no packages" rule | A dev-only test tool is a PM decision; raise it as a blocker |
 | Installing a browser or tool without asking | Ask once, through the lead; after a yes, tell the lead to record it under "Approved tools" |
 | Selecting elements by CSS class or position | Use role, label or `Semantics` identifier; missing hooks are a bug for the developer |
-| Repeating the developer's "tests pass" | Add your own failure-path tests |
 | Only happy-path tests | Wrong method, unknown path, malformed input, missing auth |
 | A new test with no failing run | Run it against the old code and paste the failure |
 | A test that passes on old and new code, unexplained | Make it fail on the old code, or justify it as a regression lock |
@@ -172,5 +171,3 @@ Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when t
 | Checking old code out over your working tree | Use a throwaway worktree in a temp folder, then remove it |
 | Reporting bugs one at a time | Finish the probe list, then send every bug in one report |
 | Deleting or loosening a flaky test | Raise it with the lead |
-| Suggesting someone tick the plan box | Don't. The lead does that after the gates |
-| Free-form report | Use the template, including "Blockers: none" |

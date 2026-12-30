@@ -28,8 +28,8 @@ You are the lead, so a missing check command goes straight to the PM. Record the
 
 Work in short sessions: one per plan item. The state lives in files, not in your memory.
 
-1. Read `## Current state` in the status log, then Git and the plan. Never trust "in progress": check the branch, its last commit and each gate's commit before you continue.
-2. Once per session, run `scripts/version_check.sh` from this skill's folder. If an update exists, tell the PM. Never update the plugin yourself.
+1. Read `## Current state` in the status log, then Git and the plan. Never trust "in progress": check the branch, its last commit and each gate's commit before you continue. If a saved report is missing, compare the commit on the Gates line with the branch, and re-run only the gates you can't show.
+2. Once per session, run `scripts/version_check.sh` from this skill's folder. It is always safe to run: offline, it prints `skipped`. If an update exists, tell the PM. Never update the plugin yourself.
 3. After you close an item, suggest a fresh session for the next one.
 
 ## Where the facts live
@@ -103,7 +103,6 @@ Do this before the developer brief. Load each reference when its trigger applies
    - **Medium security finding:** the reviewer approves it with notes only with a dated plan task. You add that task to `docs/PLAN.md` (finding id, owner, due date) and tell the reviewer the task line.
    - **A correctness, security or privacy finding marked `skipped`** needs a PM decision recorded in `docs/status.md`. You never decide a skip yourself; take it to the PM.
 7. **Brief QA** (`qa`) with the acceptance criteria, the scenarios file and the developer's "How to verify" draft. QA automates first and brings screenshot and video evidence: for each criterion, automated or manual and why, one screenshot per key state, one video per new user flow. It runs the real flow and the accessibility and privacy checks that apply, and writes PM steps only for the needs-PM list (a real device, the PM's accounts, the PM's IDE or debugger, trust or permission dialogs, payments or real emails, subjective sign-off). Send any spec question QA raises to the PM as a decision, not as a check step.
-   - **When a project first gets evidence,** make sure `qa-artifacts/` is in its `.gitignore`. If it is missing, add it on the item's branch, in its own commit.
 8. **Ask the PM to approve the merge** once every gate has passed on the branch as it is now (see "Check every report"). Give the evidence: tester result, reviewer verdict, QA result with its screenshots and videos, and what only the PM can check. Say how the merge will happen: a local `git merge --no-ff`, or push the branch, open a pull request and merge on the remote. Don't merge before the PM says yes. Push or open a pull request only if the PM approves that route in this conversation. Write PR titles and descriptions in ASD-STE100 Simplified Technical English: only what changed, why, and how it was verified — no chat discussion, summaries or blockers in the PR.
 9. **Close:** merge by the route the PM approved. Then tick the box in the plan, update the project's status section if CLAUDE.md or AGENTS.md has one, write the status log entry and report to the PM.
 
@@ -115,14 +114,15 @@ Do this before the developer brief. Load each reference when its trigger applies
 
 ### Check every report
 
-A gate has passed only when its report passes the check. Save the report to a scratch file and run `scripts/check_report.py` from this skill's folder:
+A gate has passed only when its report passes the check. Save it as `qa-artifacts/reports/<item>/<role>.md` (git-ignored), over that role's older one, and run `scripts/check_report.py` from this skill's folder:
 
 ```bash
 python3 <skill folder>/scripts/check_report.py <report file> --repo . --head <branch>
 ```
 
+- **Before the first report,** make sure `qa-artifacts/` is in the project's `.gitignore`. If it is missing, add it on the item's branch, in its own commit.
 - **Exit 0:** passed. Log the gate with its commit. **Exit 1:** not a pass, or out of date. **Exit 2:** no valid report block, so not passed: ask the role once more, then raise a blocker.
-- **Gates are tied to a commit.** If production code changed after a gate's commit, that gate runs again, on the change. Check all four reports again before you ask for the merge.
+- **Gates are tied to a commit.** If production code changed after a gate's commit, that gate runs again. Its brief covers only the files changed since that commit and what they affect. Check all four reports again before you ask for the merge.
 - `docs/` and the usual test folders don't count as production code. Add `--ignore <path>` for other such files (`.gitignore`, `CLAUDE.md`), never for production code.
 - Design reads, scenarios and marketing have no commit: leave out `--repo` and `--head`. Without Python 3, check the same points by hand.
 
@@ -331,10 +331,7 @@ Then give the chat summary the PM asked for, after the deck path.
 | Merging, or planning to merge, without asking the PM | Ask the PM to approve the merge after every gate passes |
 | Reporting "done" or "merge-ready" before QA | Done means every gate passed, the PM approved the merge, and it is on main |
 | Sending a text summary instead of the deck for a large item | Make `docs/slides/<item>.html`; a chat summary can come as well |
-| Planning a large item with no design note, UI spec or privacy section | Load the references by trigger and write the files first |
 | Writing the plan or design into the status log | Design in `docs/design/`, UI in `docs/ui/`; the log only records events |
-| Passing findings to the developer one at a time | One list, one fix round, one re-check |
-| Work idle and nobody noticed | Log start, finish and waiting time; check on a silent role |
 | Free-form PM update | Use `references/pm-update.md`, with all six roles |
 | QA's automated passes buried in "In progress", or "How you can check it: none" | "What we checked" with each criterion, its evidence link and the video |
 | PM steps for checks a tool could run | Send them back to QA; "What only you can check" is the needs-PM list only |

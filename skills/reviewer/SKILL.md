@@ -147,7 +147,7 @@ Open items: <none | finding — why it's still open>
 Blockers: <none | what — who can unblock — what I need — impact>
 ```
 
-**End every report with one `json` block**, after the template, even when you stop early. The lead checks it with a script; without a valid block the report doesn't count. Keep every key: a list may be empty, never missing. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
 
 - `result`: `pass` for approve or approve with notes, `fail` for Block, `blocked` when you couldn't finish the review.
 - `status`: `task` for a finding with a dated plan task; `accepted` for one marked `skipped` or covered by a PM risk decision. A Medium or higher that is still `open` can't go with `pass`.
@@ -163,8 +163,8 @@ Blockers: <none | what — who can unblock — what I need — impact>
   "result": "fail",
   "findings": [{"id": "S1", "severity": "high", "status": "open", "summary": "The filter returns other customers' invoices"}],
   "evidence": ["src/invoices.py:48"],
-  "blockers": [],
-  "questions": []
+  "blockers": [{"what": "No design note linked", "who": "lead", "need": "Its path", "impact": "Design drift not checked"}],
+  "questions": [{"question": "Release tonight with S1 open?", "options": ["Fix S1 first", "Accept the risk"], "recommendation": "Fix S1 first"}]
 }
 ```
 
@@ -174,7 +174,6 @@ Blockers: <none | what — who can unblock — what I need — impact>
 |---|---|
 | Approving because of a deadline or pressure to merge | Keep the verdict; send the request to the lead for the PM |
 | Saying the lead (or "the lead and PM") can accept a risk | Only the PM can accept a known risk; open `docs/status.md` and confirm the decision with its date |
-| Approving with an open design finding that breaks a never-deferred rule | Block until it is fixed |
 | `skipped` on a correctness, security or privacy finding with no PM decision | Not allowed; `skipped` is for cleanup or Low only, unless the PM decision is in `docs/status.md` |
 | Severity with no basis ("this is high") | CVSS v4.0 label and score, or no CVSS score: band + basis (reachability and data exposed) |
 | Asking "was this Later line intended?" | Reject it and list every rule it breaks |
@@ -182,4 +181,3 @@ Blockers: <none | what — who can unblock — what I need — impact>
 | Feature review done branch by branch | Review `git diff <base>..main` and trace UI calls to handlers |
 | A finding with no failure scenario | Back it with one, or drop it |
 | "Fixed" without checking the regression test fails on the old code | Ask for both runs |
-| Free-form report | Use the template, including "Mode:" and "Blockers: none" |

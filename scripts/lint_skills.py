@@ -81,6 +81,8 @@ def lint_report_block(role, body):
     evidence = report["evidence"]
     need(isinstance(evidence, list) and all(isinstance(e, str) for e in evidence),
          "evidence must be a list of strings")
+    for field in ("blockers", "questions"):
+        need(report[field], f"{field} must show a filled example, so that agents copy its keys")
     items_have("blockers", {"what", "who", "need", "impact"})
     for question in items_have("questions", {"question", "options", "recommendation"}):
         options = question["options"]

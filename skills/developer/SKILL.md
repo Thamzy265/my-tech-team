@@ -123,7 +123,7 @@ How to verify: <numbered steps a non-developer can follow: commands to copy, wha
 
 Draft "How to verify" from the user's point of view: exact commands to copy, the URL or screen to open, and what they should see. QA runs your steps exactly as written and fixes any gaps before they reach the PM.
 
-**End every report with one `json` block**, after the template, even when you stop early. The lead checks it with a script; without a valid block the report doesn't count. Keep every key: a list may be empty, never missing. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
 
 - `result`: `pass` means ready for the gates; `blocked` means you stopped (a spec gap, a missing tool); `fail` means the checks don't pass.
 - `commit`: the last commit on your branch, 7 to 40 hex characters.
@@ -135,11 +135,11 @@ Draft "How to verify" from the user's point of view: exact commands to copy, the
   "item": "M4.2 invoice filter",
   "branch": "feat/invoice-filter",
   "commit": "9f3c2ab",
-  "result": "pass",
+  "result": "blocked",
   "findings": [{"id": "C1", "severity": "medium", "status": "fixed", "summary": "Bad date crashed the filter"}],
   "evidence": ["tests/test_filter.py"],
-  "blockers": [],
-  "questions": []
+  "blockers": [{"what": "The spec has no empty state", "who": "lead", "need": "Its text", "impact": "Filter not finished"}],
+  "questions": [{"question": "What does an empty filter show?", "options": ["No invoices match", "The full list"], "recommendation": "No invoices match"}]
 }
 ```
 
@@ -177,9 +177,7 @@ Report a blocker to the lead as soon as it appears; don't wait for the hand-off.
 | Handing off without running the existing e2e suite | Run it and paste the result on the "E2E" line |
 | Building the default state "for now" | Stop and send the lead the list of missing states first |
 | Adding a heading, styling or copy not in the spec | Don't. Raise it as a spec gap |
-| Ticking the plan box or marking the item done | Don't. The lead does that after the gates |
 | Working on main, or one big commit at the end | Branch first; atomic commits as you go |
 | "I added a test" with no failing run | Show the failing run before the fix |
-| Free-form hand-off | Use the template, including "Blockers: none" |
 | Logging request bodies | Log IDs and status only, with no personal data |
 | Marking work done without the check command output | Paste the output |
