@@ -270,6 +270,7 @@ DATA_PASS = [
     "# don't stop here\nrg 'sudo ' docs",
     "rg \"sudo \\\"x\" docs",
     "echo \\\n  'sudo ls'",
+    "i=$((i + 1)); ((i++)); echo \"$((i << $n)) sudo ls\"",
 ]
 
 # The same words where something does run them, or might.
@@ -360,6 +361,9 @@ DATA_FLAG = [
     "echo \"$\\\n(echo a; sudo ls)\"",
     # bash 3.2 (macOS) ends the substitution at the ")" and runs the backticks.
     "git commit -m \"$(cat <<'EOF'\n1) never `sudo ls`\nEOF\n)\"",
+    # Quotes don't protect text in arithmetic.
+    "((echo '`sudo ls`')) | cat",
+    "echo $((echo '`sudo ls`'))",
     # zsh allows blocks without ";" or "do".
     "{ echo 'sudo ls'; echo b } | sh",
     "for i in 1 2; { echo 'sudo ls'; ls } | sh",

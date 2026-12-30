@@ -338,6 +338,11 @@ function step(s,    t, i, a, b, x) {
     # Only a subshell is understood: not f(), x=(..), a glob or a test.
     if (inw[x] || nw[cur[x]] || redir[x] != "") { bail(); return "" }
     used[cur[x]] = 1; w[cur[x], 1] = "("; nw[cur[x]] = 1
+    if (b == "(") {
+      if (!arithmetic(s)) { bail(); return "" }
+      raw(substr(s, 1, RLENGTH))
+      return substr(s, RLENGTH + 1)
+    }
     raw(a); push("(")
     return substr(s, 2)
   }
@@ -364,8 +369,16 @@ function step(s,    t, i, a, b, x) {
   return substr(s, 2)
 }
 
+# ((..)) has its own quoting rules: only the plain kind is understood.
+function arithmetic(s) { return match(s, /^\(\(([^'"`\\$()]|\$[A-Za-z_])*\)\)/) }
+
 function dollar(s, indq,    b) {
   b = substr(s, 2, 1)
+  if (substr(s, 1, 3) == "$((") {
+    if (!arithmetic(substr(s, 2))) { bail(); return "" }
+    if (indq) quoted(substr(s, 1, RLENGTH + 1)); else plain(substr(s, 1, RLENGTH + 1))
+    return substr(s, RLENGTH + 2)
+  }
   if (b == "(") { raw("$("); inw[cx[sp]] = 1; push("$"); return substr(s, 3) }
   if (b == "{") {
     if (!match(s, /^\$\{[^}{'"`\\$(]*\}/)) { bail(); return "" }
