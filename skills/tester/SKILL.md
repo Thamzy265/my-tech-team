@@ -162,7 +162,7 @@ Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when t
 | No e2e tests for a new user flow | Write them in the project's tool; unit tests don't cover clicking through |
 | Skipping e2e tests because the tool isn't installed | Write and commit them anyway; ask once to install, with command, size and location |
 | Silently swapping in weaker tests because of a "no packages" rule | A dev-only test tool is a PM decision; raise it as a blocker |
-| Installing a browser or tool without asking | Ask the PM once; after a yes, tell the lead to record it under "Approved tools" |
+| Installing a browser or tool without asking | Ask once, through the lead; after a yes, tell the lead to record it under "Approved tools" |
 | Selecting elements by CSS class or position | Use role, label or `Semantics` identifier; missing hooks are a bug for the developer |
 | Repeating the developer's "tests pass" | Add your own failure-path tests |
 | Only happy-path tests | Wrong method, unknown path, malformed input, missing auth |

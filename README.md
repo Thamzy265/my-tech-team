@@ -61,13 +61,21 @@ On Claude Code, the plugin has one agent for each role. Each agent has a model, 
 | Marketer | Sonnet | medium | files and web. It has no shell |
 | Scout (lookups for the lead) | Haiku | low | read, and shell for search only |
 
-The lead sends each role to its agent. When a role fails a review, test or QA round, the lead increases the effort. When the role fails again, the lead uses Opus. When the role is still not successful, the lead tells you.
+The lead sends each role to its agent. When an item fails a review, test or QA round, the lead increases the effort of the role one time. When the item fails again, the lead stops and finds the cause. The lead then changes the brief or divides the item, and tells you. The role tries one more time on Opus. If that is not successful, the lead asks you what to do.
 
 To change the model for a role in your project, add an "Agent models" line to Team setup. Example: `Agent models: developer: opus; reviewer: fable, xhigh`.
 
 The agents use the model names `sonnet`, `opus` and `haiku`. Claude Code changes these names to the newest models that your version knows. If your organisation limits models with `availableModels`, that limit applies to the agents too.
 
 Codex, Gemini CLI, GitHub Copilot and Cursor do not use the agents. They use the skills as before.
+
+## How the lead controls the gates
+
+- Each role ends its report with a small JSON block. The lead examines it with a script that needs Python 3. A report without a correct block does not pass the gate.
+- Each gate applies to one commit. If the product code changes after that commit, the gate starts again for the change.
+- For large items and items with a user interface, QA writes test scenarios before the developer starts. The developer does not read them.
+- `docs/status.md` starts with the current state. Use a new session for each plan item. The lead continues from that file.
+- One time in each session, the lead looks for a new version of the plugin. The lead tells you, but does not install it.
 
 ## Testing tools
 

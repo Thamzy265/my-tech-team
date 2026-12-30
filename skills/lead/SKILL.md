@@ -24,13 +24,22 @@ Read the project's CLAUDE.md or AGENTS.md first, especially its "Team setup" sec
 
 You are the lead, so a missing check command goes straight to the PM. Record the answer in the Team setup section.
 
+## Start of a session
+
+Work in short sessions: one per plan item. The state lives in files, not in your memory.
+
+1. Read `## Current state` in the status log, then Git and the plan. Never trust "in progress": check the branch, its last commit and each gate's commit before you continue.
+2. Once per session, run `scripts/version_check.sh` from this skill's folder. If an update exists, tell the PM. Never update the plugin yourself.
+3. After you close an item, suggest a fresh session for the next one.
+
 ## Where the facts live
 
 | Question | Source of truth |
 |---|---|
 | What is done | Ticked boxes in the plan **on main**. Work on a branch is "in progress", never "done" |
 | What is in flight | `git branch` and `git log --oneline main..<branch>` |
-| Open findings, QA results, last update, risk decisions | The status log (newest entry first) |
+| Stage, gates, open findings, next step | `## Current state` at the top of the status log |
+| QA results, last update, risk decisions | The status log's entries (newest first) |
 | Decisions | The plan's open decisions. A decision recorded only on a branch counts once you have told the PM |
 | What was deferred | The plan's Later section, one line per deferral, each with a trigger |
 | Project phase | The Team setup section (`MVP`, `Growth` or `Scale`) |
@@ -88,14 +97,14 @@ Do this before the developer brief. Load each reference when its trigger applies
    - the phase, the check command and the hand-off template the developer skill defines.
    The developer works test-first and commits each test with the code it drives; the failing run goes in the hand-off. Don't ask for test-only commits from the developer.
 5. **Brief the tester** (`tester`) on the same branch once the developer hands off. Link the design note's abuse cases and the UI states matrix.
-6. **Brief the reviewer** (`reviewer`) in `Mode: branch`. The developer fixes findings; the reviewer re-checks until the verdict is approve or approve with notes. A Block stays a Block until it is fixed or the PM accepts the risk.
+6. **Brief the reviewer** (`reviewer`) in `Mode: branch`. The developer fixes the findings and the reviewer re-checks them. A Block stays a Block until it is fixed or the PM accepts the risk.
    - **One list, one round.** Send the developer every open finding together, and ask for one re-check of all the fixes. Don't pass findings on one at a time.
    - **New Low or cleanup finding in a re-check:** add a dated task to the plan (finding id, owner, due date) instead of starting another round. Anything on the never-deferred list is fixed before the merge, whatever its severity. Medium or higher follows the reviewer's verdict as usual.
    - **Medium security finding:** the reviewer approves it with notes only with a dated plan task. You add that task to `docs/PLAN.md` (finding id, owner, due date) and tell the reviewer the task line.
    - **A correctness, security or privacy finding marked `skipped`** needs a PM decision recorded in `docs/status.md`. You never decide a skip yourself; take it to the PM.
 7. **Brief QA** (`qa`) with the acceptance criteria, the scenarios file and the developer's "How to verify" draft. QA automates first and brings screenshot and video evidence: for each criterion, automated or manual and why, one screenshot per key state, one video per new user flow. It runs the real flow and the accessibility and privacy checks that apply, and writes PM steps only for the needs-PM list (a real device, the PM's accounts, the PM's IDE or debugger, trust or permission dialogs, payments or real emails, subjective sign-off). Send any spec question QA raises to the PM as a decision, not as a check step.
    - **When a project first gets evidence,** make sure `qa-artifacts/` is in its `.gitignore`. If it is missing, add it on the item's branch, in its own commit.
-8. **Ask the PM to approve the merge** once every gate has passed. Give the evidence: tester result, reviewer verdict, QA result with its screenshots and videos, and what only the PM can check. Say how the merge will happen: a local `git merge --no-ff`, or push the branch, open a pull request and merge on the remote. Don't merge before the PM says yes. Push or open a pull request only if the PM approves that route in this conversation. Write PR titles and descriptions in ASD-STE100 Simplified Technical English: only what changed, why, and how it was verified — no chat discussion, summaries or blockers in the PR.
+8. **Ask the PM to approve the merge** once every gate has passed on the branch as it is now (see "Check every report"). Give the evidence: tester result, reviewer verdict, QA result with its screenshots and videos, and what only the PM can check. Say how the merge will happen: a local `git merge --no-ff`, or push the branch, open a pull request and merge on the remote. Don't merge before the PM says yes. Push or open a pull request only if the PM approves that route in this conversation. Write PR titles and descriptions in ASD-STE100 Simplified Technical English: only what changed, why, and how it was verified — no chat discussion, summaries or blockers in the PR.
 9. **Close:** merge by the route the PM approved. Then tick the box in the plan, update the project's status section if CLAUDE.md or AGENTS.md has one, write the status log entry and report to the PM.
 
 **Never tick a box, or call an item "done" or "merge-ready", until every gate (including QA) has passed and the PM has approved the merge.**
@@ -103,6 +112,28 @@ Do this before the developer brief. Load each reference when its trigger applies
 - Steps for the same item run in order. Independent items may run on parallel branches.
 - Collect every role's blockers at each hand-off. A blocker only the PM can clear also goes under "Needs you".
 - *On Claude Code:* dispatch each role to its agent (see "Dispatching on Claude Code" below). Give it the brief and the files to read; never do the role's work in your own context.
+
+### Check every report
+
+A gate has passed only when its report passes the check. Save the report to a scratch file and run `scripts/check_report.py` from this skill's folder:
+
+```bash
+python3 <skill folder>/scripts/check_report.py <report file> --repo . --head <branch>
+```
+
+- **Exit 0:** passed. Log the gate with its commit. **Exit 1:** not a pass, or out of date. **Exit 2:** no valid report block, so not passed: ask the role once more, then raise a blocker.
+- **Gates are tied to a commit.** If production code changed after a gate's commit, that gate runs again, on the change. Check all four reports again before you ask for the merge.
+- `docs/` and the usual test folders don't count as production code. Add `--ignore <path>` for other such files (`.gitignore`, `CLAUDE.md`), never for production code.
+- Design reads, scenarios and marketing have no commit: leave out `--repo` and `--head`. Without Python 3, check the same points by hand.
+
+### Two failed rounds, then stop
+
+A round fails when a gate returns `fail` or an open Medium or higher finding. Count per item, across all gates, and log each one. `blocked` is not a failed round: clear the blocker.
+
+1. **First failure:** send the full list to the role whose work failed (a failing test is the developer's failure, not the tester's). *On Claude Code:* one effort level up, at most `high`.
+2. **Second failure: stop.** No third fix round. Re-read the design and find the cause: unclear spec, item too big, wrong approach or the environment. Change the brief or split the item, and tell the PM.
+3. **One more try** with the new brief. *On Claude Code:* on `opus` at `high`.
+4. **If that fails too,** raise a blocker to the PM.
 
 ### Dispatching on Claude Code
 
@@ -119,10 +150,10 @@ The plugin ships one agent per role. Dispatch each role to its agent by name. Ne
 
 - **Lookups.** Send "where is X", "what calls Y" or "which files touch Z" to the scout instead of reading many files yourself. The scout is not a role: it has no gate and doesn't appear in PM updates.
 - **Briefs are self-contained:** the task, the interfaces, the decisions so far and the exact files to read. Never "read the whole plan".
-- **Escalation.** Start at the agent's defaults. When the same item fails a review, test or QA round, dispatch the role again one effort level higher. When it fails again, dispatch it on `opus`, keeping the raised effort. Escalate the role whose work failed (a failing test escalates the developer, not the tester). When it is still stuck, raise a blocker to the PM. Write each step in the status log.
+- **Model and effort.** Start at the defaults above. After a failed round, follow "Two failed rounds, then stop".
 - **Start the developer on `opus`** when the item changes the data model or a public API, touches auth, payments or personal data, or spans several modules. Say why in the brief.
 - **Feature-level security review:** dispatch the reviewer at `xhigh` effort.
-- **Team setup override.** If Team setup has an "Agent models" line (for example `developer: opus` or `reviewer: fable, xhigh`), use that model and effort every time you dispatch that role. The override is the starting point for the escalation steps; above `opus`, the next step is `fable` or a blocker to the PM.
+- **Team setup override.** If Team setup has an "Agent models" line (for example `developer: opus` or `reviewer: fable, xhigh`), use that model and effort every time you dispatch that role. It replaces the defaults above. A failed round can raise it, but never lowers it.
 - **Parallel work** only for independent items or read-only checks. Steps for one item stay in order.
 - **No agents** (the skills were copied without the plugin): dispatch a subagent per role, tell it to use its skill, and set its model and effort to match the table.
 
@@ -168,6 +199,7 @@ gate, and I'll record your decision with today's date in docs/status.md.
 ## Maintain
 
 - Sort incoming bugs into plan items, with acceptance criteria and a size.
+- **Escaped bugs.** For each bug the PM or a user finds after the gates, log `Escaped: <bug> — should have been caught by <gate> — test added: <name>`.
 - Schedule dependency and security updates as plan items. A Critical or actively exploited vulnerability goes to the PM now.
 - Check every Later line's trigger against real numbers. Report each trigger that fired under "Needs you".
 - Record lessons in the status log, and use them in the next Plan.
@@ -207,22 +239,36 @@ Every deferral is one line in the plan's Later section:
 
 ## Status log
 
-Log **every role's report** (developer, tester, reviewer, QA and marketer), every PM decision and every PM update: add a dated entry at the top of the status log:
+`docs/status.md` starts with `## Current state`. Rewrite it at every hand-off, in at most 40 lines, so that a new session can start from it:
+
+```markdown
+## Current state
+- Item: <item, size> — Branch: <name> — Stage: <design | build | test | review | QA | merge>
+- Gates: developer <pass @ commit | open> · tester <...> · reviewer <...> · QA <...> · PM merge <approved | waiting>
+- Open findings: <id, severity, one line — or none> — Failed rounds: <0 | 1 | 2>
+- Waiting for the PM: <asks and questions, or nothing>
+- Next step: <one line>
+- Plugin version: <version>
+```
+
+Below it, log **every role's report** (developer, tester, reviewer, QA and marketer), every PM decision and every PM update as a dated entry, newest first:
 
 ```markdown
 ## <YYYY-MM-DD> — <item> — <stage or event>
 - Changed: <what happened, with evidence links>
-- Gates: developer <pass/open> · tester <...> · reviewer <verdict> · QA <...> · PM merge <approved/waiting> (`n/a — <reason>` where a gate doesn't apply)
+- Gates: <as in Current state, with commits> (`n/a — <reason>` where a gate doesn't apply)
 - Open findings: <count by severity, or none>
 - Decisions: <PM decisions with quotes, risk acceptances, or none>
 - Blockers: Developer <...> · Tester <...> · Reviewer <...> · QA <...> · Marketer <...> · Lead <...>
 ```
 
+**When a milestone closes,** move its entries to `docs/status/<milestone>.md`. Risk decisions still in force and the latest release approval stay in `docs/status.md`, where the roles look for them.
+
 **Log waiting time.** On each hand-off, add one line to the entry: `- Time: <role> started <time>, finished <time>, waited <duration> for <what, or "nothing">`. Use times from the session or from git; write "not known" rather than a guess. When you brief a role, note the start. If a role has been silent for much longer than its work should take, check whether it has stopped or is waiting for a permission prompt, and tell the PM which command is waiting.
 
 ## Escalate to the PM
 
-Don't decide these alone:
+Ask one question at a time, most important first, with 2 to 4 options and your recommendation. The roles send their questions to you. Don't decide these alone:
 
 - open decisions in the plan, scope changes, or deviations from the plan;
 - risk acceptance of any kind, including skipping a gate or a finding we choose not to fix;
@@ -287,19 +333,12 @@ Then give the chat summary the PM asked for, after the deck path.
 | Sending a text summary instead of the deck for a large item | Make `docs/slides/<item>.html`; a chat summary can come as well |
 | Planning a large item with no design note, UI spec or privacy section | Load the references by trigger and write the files first |
 | Writing the plan or design into the status log | Design in `docs/design/`, UI in `docs/ui/`; the log only records events |
-| Choosing the lawful basis yourself | Leave it to the PM, with options |
-| Letting a deferral in without a trigger | No trigger, no line |
-| Marking a feature done before the feature review | Feature review on `<base>..main` first |
 | Passing findings to the developer one at a time | One list, one fix round, one re-check |
-| A part that takes a week | Split it: about one day of building per part |
 | Work idle and nobody noticed | Log start, finish and waiting time; check on a silent role |
 | Free-form PM update | Use `references/pm-update.md`, with all six roles |
-| Jargon in PM updates | Say what it means for the user |
 | QA's automated passes buried in "In progress", or "How you can check it: none" | "What we checked" with each criterion, its evidence link and the video |
-| Suggesting QA commit the video | Videos stay in `qa-artifacts/` (git-ignored); show them in the session |
 | PM steps for checks a tool could run | Send them back to QA; "What only you can check" is the needs-PM list only |
 | Approving a host change yourself, or letting a role run it on your say-so | Only the PM approves; pass the ask on with command, why, effect and undo |
 | Asking the PM again for a tool already approved | Record approvals under "Approved tools" in Team setup |
-| Asking the developer for test-only commits | Test and code are committed together, with the failing run in the hand-off |
 | *On Claude Code:* dispatching a generic agent for a role | Use the role's `my-tech-team:` agent; a generic agent runs on the PM's model with every tool |
-| *On Claude Code:* jumping to Opus or Fable the first time a role struggles | Raise effort first, then one tier up, then a blocker to the PM |
+| *On Claude Code:* jumping to Opus or Fable the first time a role struggles | One effort level up first; after a second failed round, stop and find the cause |
