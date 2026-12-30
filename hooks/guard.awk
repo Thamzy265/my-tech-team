@@ -567,12 +567,13 @@ function flat(s) { gsub(/[\n;|&]/, " ", s); return s }
 
 # An unquoted heredoc still runs its $(..) and `..`: keep those. If one isn't
 # simple, keep the whole body.
-function substitutions(body,    s, out, n) {
+function substitutions(body,    s, out, n, x) {
   s = body; out = ""; n = 0
   gsub(/\\\\/, "", s); gsub(/\\[$`]/, "", s)
   while (match(s, /\$\([^()'"`\\]*\)|`[^`\\]*`/)) {
-    if (++n > 100) return body
-    out = out substr(s, RSTART, RLENGTH) "\n"
+    x = substr(s, RSTART, RLENGTH)
+    if (++n > 100 || x ~ /case|#|<</) return body     # its ")" may not be the end
+    out = out x "\n"
     s = substr(s, 1, RSTART - 1) " " substr(s, RSTART + RLENGTH)
   }
   return s ~ /\$\(|`/ ? body : out

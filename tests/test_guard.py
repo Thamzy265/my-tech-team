@@ -328,6 +328,8 @@ DATA_FLAG = [
     "cat <<EOF\n$(sudo ls)\nEOF",
     "cat <<EOF\ntext `sudo ls`\nEOF",
     "cat <<EOF\n$(\nsudo ls\n)\nEOF",
+    "cat <<EOF\n$(case x in x) sudo ls;; esac)\nEOF",
+    "cat <<EOF\n$(ls # )\nsudo ls)\nEOF",
     # Real commands before or after the data.
     "cat > x.md <<'EOF'\ntext\nEOF\nsudo ls",
     "cat <<EOF\nEOF \nEOF\ngit reset --hard",
