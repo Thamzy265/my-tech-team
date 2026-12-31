@@ -749,7 +749,7 @@ function own_pid_files(m,    p) {
     p = substr(m, RSTART, RLENGTH); m = substr(m, RSTART + RLENGTH)
     sub(/^cat[ \t]+"?/, "", p)
     if (p ~ /\.\.|\/\//) return 0
-    if (p ~ /^[\/~]/ && p !~ /^(\/private)?\/(tmp|var\/folders)\// && !(project != "" && index(p, project "/") == 1)) return 0
+    if (p ~ "^[/~]" && p !~ /^(\/private)?\/(tmp|var\/folders)\// && !(project != "" && index(p, project "/") == 1)) return 0
   }
   return 1
 }
@@ -847,11 +847,13 @@ function playwright_lists(s,    full, n, pre, rest, m) {
 
 # ---------------------------------------------------------------- the project
 
+# "/" in brackets: only in a string. In /[\/]/ BusyBox also takes the backslash.
+
 # The hook's cwd, if it can only be a project folder, else "": not a system
 # folder, a home folder or a parent of one, a whole disk, or an odd path.
 function project_folder(dir, home,    low, parts) {
   sub(/\/$/, "", dir); sub(/\/$/, "", home)
-  if (dir !~ /^\/[^\/]/ || home !~ /^\/[^\/]/) return ""
+  if (dir !~ "^/[^/]" || home !~ "^/[^/]") return ""
   if (dir ~ /["'`\\$*?\001-\037\177]|\/\// || dir ~ /\/\.\.?(\/|$)/) return ""
   low = tolower(dir); home = tolower(home)
   if (index(home "/", low "/") == 1 || (low "/") ~ /\/\.git\//) return ""
@@ -894,7 +896,7 @@ function project_paths(s,    full, w, q, p, i, reread) {
     if (in_project(w, reread)) { add("project-file"); continue }
     # A path spelled \/etc or ""/etc: the rules can't see it, so excuse nothing.
     p = w; gsub(/["'\\]/, "", p)
-    if (p ~ /^[\/~]/ && w !~ /^["']?[\/~]/) { joined_text(); return full }
+    if (p ~ "^[/~]" && w !~ "^[\"']?[/~]") { joined_text(); return full }
     add(w)
   }
   return joined_text()
@@ -904,11 +906,11 @@ function in_project(w, reread,    q, inside) {
   q = substr(w, 1, 1)
   if (q == "\"" || q == "'") {
     w = substr(w, 2, length(w) - 2)
-    if (w ~ /["'`\\$\n]/ || (reread && w ~ /[^A-Za-z0-9_.\/@%+=:,-]/)) return 0
-  } else if (w ~ /[^A-Za-z0-9_.\/@%+=:,*?-]/) return 0
+    if (w ~ /["'`\\$\n]/ || (reread && w ~ "[^A-Za-z0-9_./@%+=:,-]")) return 0
+  } else if (w ~ "[^A-Za-z0-9_./@%+=:,*?-]") return 0
   if (index(w, project "/") != 1) return 0
   inside = tolower(substr(w, length(project) + 2))
   sub(/\/$/, "", inside)
   # Not the project itself, "/*", ".", "..", ".git" or a pattern that may mean one.
-  return inside !~ /^([*?\/]|$)|\/\/|(^|\/)\.(\.?|git|[^\/]*[*?][^\/]*)(\/|$)/
+  return inside !~ "^([*?/]|$)|//|(^|/)[.]([.]?|git|[^/]*[*?][^/]*)(/|$)"
 }
