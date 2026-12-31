@@ -3,10 +3,18 @@
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
 - Stage: re-check after the whole-branch review. Design: `docs/design/v0.4.0.md`
-- Gates: developer: review fixes done · tester: re-check pass, one guard follow-up open · reviewer: block at 4eb46b0, re-review open · QA open · PM merge waiting
+- Gates: developer: review fixes done · tester: re-check pass, short check of the guard follow-up open · reviewer: block at 4eb46b0, re-review open at 981fe59 · QA open · PM merge waiting
 - Failed rounds: tools 1, skill text 1, guard 1, whole-branch review 1
 - Waiting for the PM: how much of the usage review and the v0.4.0 deck may go public (P1), and which email new commits use; both before any push
 - Next: tester re-check, reviewer re-review in one pass, then QA in a real session
+
+## 2026-12-31 — v0.4.0 — guard follow-up merged
+- Changed: an absolute path counts as inside the project only when the session's folder has its own `.git`; a target that is itself a repository is still refused; refusals now suggest a relative path. Merged at 981fe59; `scripts/check.sh` passed (249 tests, 14 expected failures, 2 skipped)
+- Developer evidence: 1,324 before/after cases, 19 changed, all from pass to refused; the same answers under mawk, gawk and BusyBox
+- Limits: a repository deeper inside the target isn't seen; a relative path from a folder of several projects still passes, as in v0.3.0
+- For the tester and reviewer: `guard.awk` now starts a small shell with a folder path in single quotes; check for injection
+- Gates: developer pass · tester open (follow-up only) · reviewer re-review open · QA not started · PM merge waiting
+- Blockers: Lead: P1, needs the PM
 
 ## 2026-12-31 — v0.4.0 — tester re-check of the review fixes: pass
 - Changed: the tester passed C1 to C8 (5c43b96, 12 tests added, merged at 4653958). `test_guard_abuse.py` has 4 new expected failures
