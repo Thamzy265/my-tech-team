@@ -329,6 +329,25 @@ class StaleTest(unittest.TestCase):
         rc, out = self.check(self.base)
         self.assertEqual(rc, 0, out)
 
+    def test_maestro_flows_and_playwright_config_are_exempt(self):
+        for name in (".maestro/login.yaml", "app/.maestro/flows/pay.yaml", "playwright.config.ts",
+                     "web/playwright.config.mjs", "foo.spec.ts", "foo_test.go", "foo_test.dart",
+                     "test_foo.py"):
+            self.write(name, "x\n")
+        self.commit("tests")
+        rc, out = self.check(self.base)
+        self.assertEqual(rc, 0, out)
+
+    def test_test_like_names_that_are_not_code_are_production(self):
+        names = ("openapi.spec.yaml", "load_test.sql", "ab_test.yml", "api.test.json",
+                 ".maestro", "myplaywright.config.ts")
+        for name in names:
+            self.write(name, "x\n")
+        self.commit("data")
+        rc, out = self.check(self.base)
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(sorted(l.strip() for l in out.strip().splitlines()[1:]), sorted(names))
+
     def test_lookalikes_of_tests_are_production_code(self):
         names = ("latest.py", "contest.py", "testimonials/a.js", "src/testing/a.py",
                  "test_data.json", "attest_.py", "a.tests.js", "spec/a.rb", "src/tests",

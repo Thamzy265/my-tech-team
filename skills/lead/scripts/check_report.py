@@ -31,8 +31,13 @@ CONFIRM = {
 KEYS = ("report", "role", "item", "branch", "commit", "result",
         "findings", "evidence", "blockers", "questions")
 # Changes to these don't make a gate stale: docs/ at the root, test folders and test files anywhere.
-TEST_FOLDERS = ("tests", "test", "e2e", "__tests__")
-TEST_NAMES = ("test_*.py", "*_test.*", "*.test.*", "*.spec.*")
+TEST_FOLDERS = ("tests", "test", "e2e", "__tests__", ".maestro")
+TEST_NAMES = ("test_*.py", "playwright.config.*")
+# x_test, x.test and x.spec are tests only as code: openapi.spec.yaml or load_test.sql ship.
+TEST_SUFFIXES = ("_test", ".test", ".spec")
+CODE_EXTENSIONS = ("py", "js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts", "vue", "svelte",
+                   "go", "dart", "rb", "java", "kt", "swift", "rs", "php", "cs", "c", "cc",
+                   "cpp", "ex", "exs", "sh")
 FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})(.*)$")
 REPORT_KEY = re.compile(r"""\breport["']?\s*:""")
 
@@ -250,12 +255,18 @@ def resolve_head(repo, head):
     return resolve(repo, "refs/heads/" + head) or resolve(repo, head)
 
 
+def is_test_file(base):
+    stem, _, extension = base.rpartition(".")
+    return (any(fnmatch.fnmatchcase(base, pattern) for pattern in TEST_NAMES)
+            or (extension in CODE_EXTENSIONS and stem.endswith(TEST_SUFFIXES)))
+
+
 def exempt(name, ignore):
     """True if a change to this repository path leaves a gate valid."""
     parts = name.split("/")
     return ((len(parts) > 1 and parts[0] == "docs")
             or any(folder in TEST_FOLDERS for folder in parts[:-1])
-            or any(fnmatch.fnmatchcase(parts[-1], pattern) for pattern in TEST_NAMES)
+            or is_test_file(parts[-1])
             or any(name == path or (path.endswith("/") and name.startswith(path))
                    for path in ignore))
 
