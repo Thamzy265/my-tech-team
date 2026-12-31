@@ -8,6 +8,13 @@
 - Waiting for the PM: nothing until the gates pass
 - Next: the review of the whole branch, then QA in a real session
 
+## 2026-12-31 — v0.4.0 — whole-branch review: block
+- Changed: the reviewer checked `main...feat/v0.4.0` at 4eb46b0 (branch gate and feature security review in one pass). 0 Critical, 0 High, 3 Medium, 8 Low; no exploitable security finding. Fix round started: guard (C1, C2, C4, C5, C8) and report check, skills and docs (C3, C6, C7, D1, D2, text cuts).
+- Gates: developer open (fixes) · tester open (re-check after fixes) · reviewer block · QA not started · PM merge waiting
+- Open findings: Medium C1 (guard refuses deletes inside the project by absolute path), C2 (guard refuses `playwright install --dry-run`, which the skills order), C3 (report check is silent on an unfixed Medium finding); Low C4 to C8, D1, D2, P1. The reviewer agrees with deferring the 11 earlier low guard findings, listed as known gaps.
+- Decisions: none. P1 (how much of the usage review may go public) needs the PM before any push.
+- Blockers: Developer none · Tester none · Reviewer none · QA none · Marketer none · Lead: P1, needs the PM
+
 ## 2026-12-31 — v0.4.1 and v0.5.0 — roadmap approved
 - Changed: `docs/slides/video-ideas.html` shown to the PM; roadmap written in `docs/PLAN.md`
 - Decisions: PM said: "yes am happy with all three recommendations". The three: all four ideas go in v0.4.1; the overnight plan is built in v0.5.0; every new screen gets quick versions
