@@ -322,17 +322,17 @@ def run(args):
     validate(data)
     if args.role and data["role"] != args.role:
         raise Invalid("role: expected a %s report, got %s" % (args.role, data["role"]))
-    if data["result"] == "pass":
-        for line in notes(data):
-            print(line)
-    reasons = []
     if data["result"] != "pass":
-        reasons.append("not passed: result is " + data["result"])
-    if args.repo is not None:
-        reasons += stale_reasons(data["commit"], args.repo, args.head, args.ignore)
-    if reasons:
-        print("\n".join(reasons))
+        # No gate to tie to a commit, and the branch may not exist yet.
+        print("not passed: result is " + data["result"])
         return 1
+    for line in notes(data):
+        print(line)
+    if args.repo is not None:
+        reasons = stale_reasons(data["commit"], args.repo, args.head, args.ignore)
+        if reasons:
+            print("\n".join(reasons))
+            return 1
     print("pass: %s %s" % (data["role"], data["commit"] or "(no commit)"))
     return 0
 

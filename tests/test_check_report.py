@@ -376,6 +376,18 @@ class StaleTest(unittest.TestCase):
         rc, out = self.check("deadbee1")
         self.assertEqual(rc, 2, out)
 
+    def test_a_report_that_is_not_a_pass_needs_no_head_or_repo(self):
+        for result in ("fail", "blocked"):
+            for repo, head in ((str(self.repo), "feat/not-yet"),
+                               (str(self.repo / "nowhere"), "HEAD")):
+                with self.subTest(result=result, repo=repo, head=head):
+                    text = markdown(report(result=result, commit=self.base))
+                    rc, out = run(text, "--repo", repo, "--head", head)
+                    self.assertEqual(rc, 1, out)
+                    self.assertIn("result is " + result, out)
+        rc, out = run(markdown('{"report": 1,'), "--repo", str(self.repo), "--head", "feat/not-yet")
+        self.assertEqual(rc, 2, out)
+
     def test_unknown_head_and_option_like_head(self):
         for head in ("nope", "--upload-pack=touch pwned"):
             with self.subTest(head=head):
