@@ -325,5 +325,19 @@ class Round1Open(Base):
         self.assertLess(time.monotonic() - start, 10)
 
 
+class LastFixesOpen(Base):
+    """Left by the G18 fix: a quote is no longer a command position."""
+
+    # G30: quoted shutdown or reboot that a shell does run; reported, not fixed.
+    @unittest.expectedFailure
+    def test_g30_quoted_shutdown_that_still_runs(self):
+        self.flagged("echo 'shutdown -h now' > x.sh; sh x.sh", "echo 'shutdown -h now' | /bin/sh",
+                     "echo 'reboot' | env sh", "echo 'reboot' | \"$SHELL\"",
+                     "echo 'reboot' | source /dev/stdin", "echo 'reboot' | ssh host",
+                     "bash -c -- 'reboot'", "bash -c $'reboot'", "trap 'shutdown -h now' EXIT",
+                     "watch 'reboot'", "ruby -e 'system \"reboot\"'",
+                     "python3 -c \"import subprocess; subprocess.check_output(['reboot'])\"")
+
+
 if __name__ == "__main__":
     unittest.main()
