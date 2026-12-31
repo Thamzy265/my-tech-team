@@ -299,6 +299,9 @@ class Round1Open(Base):
         self.passes("git commit -m \"$(cat <<'EOF'\ndocs: issue #5 (git reset --hard\n"
                     "and `pip install x`) is closed\nEOF\n)\"")
 
+    def test_g28_delete_under_the_global_package_folder(self):
+        self.flagged('rm -rf "$(npm root -g)/typescript"')
+
     def test_g29_very_long_input_stays_under_the_hook_timeout(self):
         start = time.monotonic()
         self.assert_ask(tg.run_guard("\\" * 400000 + "; sudo ls"))
