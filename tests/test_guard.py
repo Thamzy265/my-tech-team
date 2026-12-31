@@ -607,7 +607,9 @@ LONG_RUNS = [
     "source venv/bin/activate && ", "venv/bin/python -m ", "cd a && pip install b && ", "rm -r ",
     "find ", "emulator", "adb ", "psql ", "curl ", "curl $(", "sh -c ", "eval ", "shutdown ",
     "X=1 ", "ssh ", "nohup ", "[", "]", "TMPDIR", "$TMPDIR/", "dd ", "dd   ", "env", "venv", "../",
-    "e2e:",
+    "e2e:", "bash -c ", "bash -c x;", "eval '", "'/(a|", "'/a|b/ ", "npx playwright install a ",
+    "npx playwright install --dry-run;", "rm -r /Users/me/proj/a ", "/Users/me/proj/", "find /Users/me/proj/a b ",
+    "kill -9 $(cat /tmp/a.pid) ",
 ]
 
 # Words of the shutdown and download rules that are not a command (C4).
@@ -997,7 +999,7 @@ class Guard(unittest.TestCase):
             with self.subTest(piece=piece):
                 command = piece * (size // len(piece)) + "\nsudo ls"
                 start = resource.getrusage(resource.RUSAGE_CHILDREN)
-                self.assert_ask(run_guard(command))
+                self.assert_ask(run_guard(command, cwd=PROJECT))
                 end = resource.getrusage(resource.RUSAGE_CHILDREN)
                 self.assertLess(end.ru_utime + end.ru_stime - start.ru_utime - start.ru_stime, 4)
 

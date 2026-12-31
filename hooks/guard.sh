@@ -13,14 +13,10 @@ export LC_ALL
 # line again without the absolute paths inside the project.
 parsed=$(awk -f "$(dirname "$0")/guard.awk" 2>/dev/null) || exit 0
 [ -n "$parsed" ] || exit 0
-who=${parsed%%"
-"*}
-parsed=${parsed#*"
-"}
-input=${parsed%%"
-"*}
-noproject=${parsed#*"
-"}
+# Not ${parsed%%..}: on a long command that takes minutes in some shells.
+{ IFS= read -r who; IFS= read -r input; IFS= read -r noproject; } <<END
+$parsed
+END
 
 has() { printf '%s' "$input" | grep -Eq -- "$1"; }
 hasi() { printf '%s' "$input" | grep -Eiq -- "$1"; }
