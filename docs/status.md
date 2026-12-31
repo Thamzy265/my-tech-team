@@ -8,6 +8,13 @@
 - Waiting for the PM: nothing until the gates pass
 - Next: the review of the whole branch, then QA in a real session
 
+## 2026-12-31 — v0.4.1 and v0.5.0 — roadmap approved
+- Changed: `docs/slides/video-ideas.html` shown to the PM; roadmap written in `docs/PLAN.md`
+- Decisions: PM said: "yes am happy with all three recommendations". The three: all four ideas go in v0.4.1; the overnight plan is built in v0.5.0; every new screen gets quick versions
+- v0.4.1 starts after v0.4.0 is released. This is not an approval to merge, push or release
+- The whole-branch review of v0.4.0 runs at 4eb46b0. This entry, the plan and the slides came after it and change no product files
+- Blockers: none
+
 ## 2026-12-31 — v0.4.0 guard — last tester re-check
 - Changed: pass. G18, G19, G21 and G28 are fixed, checked with new variants. The deferred repros kept their assertions. 1 test added (4cbd565) and merged
 - New finding: G30 (low): a quoted `shutdown` or `reboot` that still runs now passes, for example through `trap`, a written file or a pipe to `/bin/sh`. The G18 fix caused it. v0.3.0 caught three of the twelve forms
