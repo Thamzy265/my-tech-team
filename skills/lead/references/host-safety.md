@@ -73,6 +73,7 @@ A tool on this list is not asked again, but an upgrade, a different browser or a
 | Any other agent | Asks the PM |
 
 - An app that can answer permission requests sets the environment variable `MY_TECH_TEAM_GUARD=ask` before it starts Claude Code; role agents then ask too. Writing it in front of a command does nothing.
+- A session started with `--agent my-tech-team:<role>` counts as a role agent: the guard refuses instead of asking. `MY_TECH_TEAM_GUARD=ask` changes that.
 - **After a refusal,** the role uses the alternative, or sends you the ask and carries on. Nobody rewords a command to get past the guard.
 - Text is not a command: search patterns, commit messages and heredoc bodies are ignored, unless something runs them.
 - Stopping a process by the ID the command itself started or saved passes (`kill -9 $!`, `kill -9 $(cat <scratch>/dev.pid)`). `pkill <name>`, `killall` and `kill -9 <number>` are flagged.
