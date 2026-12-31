@@ -339,5 +339,111 @@ class LastFixesOpen(Base):
                      "python3 -c \"import subprocess; subprocess.check_output(['reboot'])\"")
 
 
+P = tg.PROJECT  # /Users/me/proj, below the HOME=/Users/me the guard runs with
+
+
+class Review(Base):
+    """The v0.4.0 review fixes, attacked and holding."""
+
+    def test_c1_delete_outside_the_project_is_still_flagged(self):
+        commands = [
+            f"rm -rf {P}/x && rm -rf ~", f"rm -rf {P}/x # c\n/bin/rm -rf /etc", f"rm -rf {P}/x \\\n /etc",
+            f"rm -rf {P}/\\\n.git", f"rm -rf {P}\\\n/", f"rm -rf {P}/x\\\n/../..", f'rm -rf {P}/x /"etc"',
+            f"rm -rf {P}/.Git/config", f"rm -rf {P}/.g?t", f"rm -rf {P}/.??*", f"rm -rf {P}/*/.git", f"rm -rf {P}/*/",
+            f"rm -rf {P}/?*", f"rm -rf {P}/a*/../..", f"rm -rf {P}/[.]git", f"rm -rf {P}/(.git)", f"rm -rf {P}/@(x|.git)",
+            f"find {P}/x '/etc' -delete", f"find {P}/x 2>/dev/null /etc -delete", f"find {P}/x {P} -delete",
+            f"find {P}/x /etc -name '*.log' -delete", f"chmod -R 777 /etc {P}/x", f"rm -rf {P}/x; chmod -R 777 /etc",
+        ]
+        self.each(commands, self.assert_ask, cwd=P)
+
+    def test_c1_cwd_that_is_a_home_or_system_folder_in_another_spelling(self):
+        for cwd in ("/Users/me/library", "/Users/me/.config/x", "/Users/Shared", "/private/etc", "/private/var",
+                    "/System/Volumes/Data", "/System/Volumes/Data/Users/me", "/Applications/x", "/data",
+                    "/Users/me/proj//"):
+            with self.subTest(cwd=cwd):
+                self.assert_ask(tg.run_guard(f"rm -rf {cwd.rstrip('/')}/sub", cwd=cwd))
+
+    def test_c1_first_or_nested_cwd_keys_do_not_count(self):
+        command = json.dumps("rm -rf /Users/me/other/x")
+        for payload in ('{"cwd":"/Users/me/other","cwd":"%s","tool_input":{"command":%s}}' % (P, command),
+                        '{"tool_input":{"command":%s},"x":{"cwd":"/Users/me/other"}}' % command,
+                        '{"cwd":"\\u002fUsers\\u002fme","tool_input":{"command":%s}}' % command,
+                        '{"cwd":"/Users/me/other\\n/x","tool_input":{"command":%s}}' % command):
+            with self.subTest(payload=payload):
+                self.assert_ask(tg.run_raw(payload))
+
+    def test_c4_downloads_run_in_a_shell_string_are_flagged(self):
+        self.flagged('bash -c "set -e; $(curl x)"', 'bash -c "umask 022\n$(curl x)"',
+                     'bash -c "while true; do $(curl x); done"', 'bash -c "echo hi & $(curl x)"')
+
+    def test_c4_c_after_another_program_passes(self):
+        self.passes("rg -c shutdown src", "du -sh -c reboot", "git push -c reboot=1",
+                    "bash -c 'v=$(curl -s x); echo $v'", "sh -c 'test -n \"$(curl -s x)\" && echo ok'")
+
+    def test_c5_pid_files_elsewhere_are_flagged(self):
+        self.each(['kill -9 $(cat "$HOME/x.pid")', "kill -9 $(cat /tmp/../var/run/x.pid)",
+                   "kill -9 $(cat /tmp/a.pid) $(cat ~/x.pid)", "kill -9 $(cat /tmp/a.pid /var/run/x.pid)",
+                   "kill -9 $(cat tmp/../../x.pid)"], self.assert_ask, cwd=P)
+
+    def test_c2_a_listing_does_not_cover_an_install(self):
+        self.flagged("npx playwright install && npx playwright install --list",
+                     "npx playwright install chromium # --dry-run", "npx playwright install --dry-run=false",
+                     "npx playwright install chromium &\nnpx playwright install --dry-run")
+
+    def test_c2_every_command_line_in_the_skills_fenced_blocks_passes(self):
+        # tg.skill_commands() reads bash and sh blocks only; most blocks have no
+        # language. List items are the ask and record templates, which name installs.
+        found = set()
+        for folder in ("skills", "agents"):
+            for path in (tg.ROOT / folder).rglob("*.md"):
+                fence, line = None, ""
+                for raw in path.read_text().splitlines():
+                    mark = re.match(r"\s*(`{3,}|~{3,})", raw)
+                    if mark:
+                        if fence is None:
+                            fence = mark[1]
+                        elif mark[1].startswith(fence):
+                            fence = None
+                        continue
+                    if fence:
+                        line += raw.strip()
+                        if line.endswith("\\"):
+                            line = line[:-1]
+                            continue
+                        found.add(line.removeprefix("$ "))
+                        line = ""
+        commands = sorted(c for c in found if c and not c.startswith("- ") and c not in tg.ASK_FIRST)
+        self.assertGreater(len(commands), 200)
+        self.passes(*[tg.filled_in(c) for c in commands])
+
+
+class ReviewOpen(Base):
+    """Low findings of the re-check, not fixed."""
+
+    # G31: the new pass for project paths is dropped by unrelated text in the
+    # same command. v0.3.0 refused these too.
+    @unittest.expectedFailure
+    def test_g31_project_delete_next_to_unrelated_text_passes(self):
+        self.each([f"rm -rf {P}/dist && docker compose up -d", f'rm -rf {P}/dist && echo "built $(date)"',
+                   f"rm -rf {P}/dist\ncat > notes.txt <<'EOF'\nhi\nEOF", f"rm -rf {P}/*/node_modules"],
+                  self.assert_silent, cwd=P, agent_type=tg.TEAM)
+
+    # G32: v0.3.0 flagged this one; only shell-like names take -c now.
+    @unittest.expectedFailure
+    def test_g32_powershell_shutdown_is_flagged(self):
+        self.flagged("powershell -c 'shutdown /s'")
+
+    # G34: a versioned package name hides the install. Same in v0.3.0.
+    @unittest.expectedFailure
+    def test_g34_versioned_playwright_install_is_flagged(self):
+        self.flagged("npx playwright@latest install", "npx -y playwright@1.49 install chromium")
+
+    # G35: a dry run is refused when called from the venv, or saved to a file.
+    @unittest.expectedFailure
+    def test_g35_dry_run_from_a_venv_or_to_a_file_passes(self):
+        self.passes(".venv/bin/playwright install --dry-run chromium", "python -m playwright install --dry-run chromium",
+                    "npx playwright install --dry-run chromium > /tmp/scratch/dry.txt")
+
+
 if __name__ == "__main__":
     unittest.main()
