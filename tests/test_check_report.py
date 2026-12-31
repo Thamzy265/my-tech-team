@@ -193,9 +193,25 @@ class FormatTest(unittest.TestCase):
                            "only medium or low")
 
     def test_pass_with_a_task_for_medium_or_low(self):
-        findings = [finding("medium", "task"), finding("low", "task")]
+        findings = [finding("medium", "task"), dict(finding("low", "task"), id="L1")]
         out = self.check(markdown(report(findings=findings)), 0)
-        self.assertEqual(len(out.strip().splitlines()), 1, out)
+        lines = [l for l in out.splitlines() if l.startswith("confirm:")]
+        self.assertEqual(len(lines), 1, out)
+        self.assertIn("C1", lines[0])
+        self.assertIn("dated line in the project's plan", lines[0])
+
+    def test_no_change_needed_findings_are_listed_for_the_lead_to_check(self):
+        findings = [dict(finding(severity, "no_change_needed"), id=name) for severity, name in
+                    (("critical", "C1"), ("high", "H1"), ("medium", "M1"), ("low", "L1"))]
+        findings.append(dict(finding("high", "fixed"), id="H2"))
+        out = self.check(markdown(report(findings=findings)), 0)
+        lines = [l for l in out.splitlines() if l.startswith("confirm:")]
+        self.assertEqual(len(lines), 3, out)
+        for line, name in zip(lines, ("C1", "H1", "M1")):
+            self.assertIn(name, line)
+            self.assertIn("reason", line)
+        self.assertNotIn("L1", out)
+        self.assertNotIn("H2", out)
 
     def test_accepted_findings_are_listed_for_the_lead_to_confirm(self):
         findings = [dict(finding(severity, "accepted"), id=name) for severity, name in

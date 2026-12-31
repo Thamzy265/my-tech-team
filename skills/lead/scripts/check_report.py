@@ -22,6 +22,12 @@ RESULTS = ("pass", "fail", "blocked")
 SEVERITIES = ("critical", "high", "medium", "low")
 STATUSES = ("open", "fixed", "accepted", "task", "no_change_needed")
 BLOCKING = ("critical", "high", "medium")
+# A pass with a critical, high or medium finding in one of these needs the lead's eye.
+CONFIRM = {
+    "accepted": "accepted %s finding %s needs the PM's dated decision in docs/status.md",
+    "task": "%s finding %s marked task needs a dated line in the project's plan",
+    "no_change_needed": "%s finding %s marked no_change_needed: check the reason given",
+}
 KEYS = ("report", "role", "item", "branch", "commit", "result",
         "findings", "evidence", "blockers", "questions")
 # Changes to these don't make a gate stale: docs/ at the root, test folders and test files anywhere.
@@ -304,9 +310,8 @@ def read(path):
 def notes(data):
     """What the lead must still look at in a report that says pass."""
     for item in data["findings"]:
-        if item["status"] == "accepted" and item["severity"] in BLOCKING:
-            yield ("confirm: accepted %s finding %s needs the PM's dated decision in docs/status.md"
-                   % (item["severity"], show(item["id"])))
+        if item["severity"] in BLOCKING and item["status"] in CONFIRM:
+            yield "confirm: " + CONFIRM[item["status"]] % (item["severity"], show(item["id"]))
     for item in data["blockers"]:
         yield ("blocker on a pass: %s (who: %s; need: %s)"
                % (show(item["what"]), show(item["who"]), show(item["need"])))
