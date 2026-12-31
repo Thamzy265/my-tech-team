@@ -926,7 +926,7 @@ class Guard(unittest.TestCase):
 
     def test_unusable_cwd_excuses_nothing(self):
         for cwd in ("", "/", "proj", "./proj", "~/proj", "/Users", "/Users/", "/Users/me", "/Users/me/", "/users/ME",
-                    "/Users/me/.", "/Users/me/proj/..", "/Users/me/x/../proj", "/Users//me", "/Users/other", "/etc",
+                    "/Users/me/.", "/Users/me/proj/..", "/Users/me/proj//", "/Users/me/x/../proj", "/Users//me", "/Users/other", "/etc",
                     "/etc/nginx", "/usr/local", "/opt/app", "/Users/me/Library/x", "/Users/me/.ssh", "/Users/me/proj/.git",
                     "/Users/me/caf\u00e9?"):
             with self.subTest(cwd=cwd):

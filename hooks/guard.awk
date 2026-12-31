@@ -854,7 +854,7 @@ function playwright_lists(s,    full, n, pre, rest, m) {
 function project_folder(dir, home,    low, parts) {
   sub(/\/$/, "", dir); sub(/\/$/, "", home)
   if (dir !~ "^/[^/]" || home !~ "^/[^/]") return ""
-  if (dir ~ /["'`\\$*?\001-\037\177]|\/\// || dir ~ /\/\.\.?(\/|$)/) return ""
+  if (dir ~ /["'`\\$*?\001-\037\177]|\/\// || dir ~ /\/(\.\.?(\/|$)|$)/) return ""
   low = tolower(dir); home = tolower(home)
   if (index(home "/", low "/") == 1 || (low "/") ~ /\/\.git\//) return ""
   if (index(low, home "/") == 1) return substr(low, length(home) + 2) ~ /^(\.|library(\/|$))/ ? "" : dir
