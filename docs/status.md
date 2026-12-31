@@ -2,11 +2,19 @@
 
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
-- Stage: build and test. Design: `docs/design/v0.4.0.md`
-- Gates: developer: skill text done, tools done, guard done · tester: tools, behaviour and guard pass · reviewer: whole-branch review open · QA open · PM merge waiting
-- Failed rounds: tools 1, skill text 1, guard 1
-- Waiting for the PM: nothing until the gates pass
-- Next: the review of the whole branch, then QA in a real session
+- Stage: re-check after the whole-branch review. Design: `docs/design/v0.4.0.md`
+- Gates: developer: review fixes done · tester: re-check open · reviewer: block at 4eb46b0, re-review open · QA open · PM merge waiting
+- Failed rounds: tools 1, skill text 1, guard 1, whole-branch review 1
+- Waiting for the PM: how much of the usage review and the v0.4.0 deck may go public (P1), and which email new commits use; both before any push
+- Next: tester re-check, reviewer re-review in one pass, then QA in a real session
+
+## 2026-12-31 — v0.4.0 — review fixes merged
+- Changed: C1 to C8, D1 and D2 fixed and merged at 8f824aa (tools 7d788aa, guard 9bdfec5). `scripts/check.sh` passed after the merge. The skills are about 575 words shorter
+- Developer evidence: 1,299 before/after guard cases, 31 changed, all intended; the same answers under mawk, gawk and BusyBox
+- Accepted limits (for the tester and reviewer to judge): with a session opened in a folder of several projects, deleting one of them by absolute path passes, as a relative path already does; symlinks are not followed; an absolute project path is still refused inside `bash -c "..."` or when the current folder is a subfolder
+- Gates: developer pass · tester open · reviewer open · QA not started · PM merge waiting
+- Open findings: P1 (PM decision before a push); 11 deferred lows
+- Blockers: Lead: P1, needs the PM
 
 ## 2026-12-31 — v0.4.0 — whole-branch review: block
 - Changed: the reviewer checked `main...feat/v0.4.0` at 4eb46b0 (branch gate and feature security review in one pass). 0 Critical, 0 High, 3 Medium, 8 Low; no exploitable security finding. Fix round started: guard (C1, C2, C4, C5, C8) and report check, skills and docs (C3, C6, C7, D1, D2, text cuts).
