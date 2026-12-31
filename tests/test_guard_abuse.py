@@ -2,7 +2,12 @@
 only a string fed to the hook as JSON. The tests named test_g<N>_* are the
 repros of the tester's findings G<N>."""
 import json
+import os
 import re
+import shutil
+import signal
+import subprocess
+import sys
 import time
 import unittest
 
@@ -445,6 +450,68 @@ class ReviewOpen(Base):
     def test_g35_dry_run_from_a_venv_or_to_a_file_passes(self):
         self.passes(".venv/bin/playwright install --dry-run chromium", "python -m playwright install --dry-run chromium",
                     "npx playwright install --dry-run chromium > /tmp/scratch/dry.txt")
+
+
+class RootCheck(Base):
+    """The project root check, which asks a shell whether <path>/.git exists."""
+
+    def test_no_path_can_run_a_command_in_the_root_check(self):
+        root = tg.make_repo(tg.HOME + "/inject")
+        marker = tg.HOME + "/inject-marker"
+        for text in (f"';touch {marker};'", f"$(touch {marker})", f"`touch {marker}`", f"\ntouch {marker}\n",
+                     f"'\\''; touch {marker}; '", f"' ]; touch {marker}; [ '", f"\0';touch {marker};'", "\\"):
+            for quote in ('"', "'", ""):
+                for cwd, target in ((root, f"{root}/x{text}"), (root + text, f"{root}{text}/x")):
+                    with self.subTest(text=text, quote=quote, cwd=cwd):
+                        result = tg.run_guard(f"rm -rf {quote}{target}{quote}", cwd=cwd)
+                        self.assertEqual((result.returncode, result.stderr), (0, ""))
+                        if result.stdout:
+                            json.loads(result.stdout)
+                        self.assertFalse(os.path.exists(marker))
+
+    def test_cwd_whose_git_cannot_be_seen_excuses_nothing(self):
+        broken = tg.HOME + "/broken-link"
+        os.makedirs(broken)
+        os.symlink(tg.HOME + "/nowhere", broken + "/.git")
+        locked = tg.make_repo(tg.HOME + "/locked")
+        os.chmod(locked, 0)
+        self.addCleanup(os.chmod, locked, 0o755)    # or the home can't be removed
+        for cwd in (broken, locked):
+            if cwd == locked and os.geteuid() == 0:
+                continue                             # root reads it anyway
+            with self.subTest(cwd=cwd):
+                self.assert_ask(tg.run_guard(f"rm -rf {cwd}/dist", cwd=cwd))
+
+
+class RootCheckOpen(Base):
+    """Low findings of the project root check, not fixed."""
+
+    # G36: only the target's own .git is looked for, not one below it. The
+    # relative form passes too, also in v0.3.0.
+    @unittest.expectedFailure
+    def test_g36_folder_holding_repositories_is_flagged(self):
+        root = tg.make_repo(tg.HOME + "/holds")
+        tg.make_repo(root + "/.worktrees/feat", worktree=True)
+        tg.make_repo(root + "/libs/a")
+        self.each([f"rm -rf {root}/.worktrees", f"rm -rf {root}/.worktrees/*", f"rm -rf {root}/libs",
+                   f"rm -rf {root}/libs/a*", f"find {root}/libs -delete"], self.assert_ask, cwd=root)
+
+    # G37: the fixture folder stays when the test run is terminated.
+    @unittest.expectedFailure
+    def test_g37_terminated_run_removes_its_fixture_folder(self):
+        code = "import test_guard, time; print(test_guard.HOME, flush=True); time.sleep(60)"
+        for stop in (signal.SIGTERM, signal.SIGHUP):
+            run = subprocess.Popen([sys.executable, "-c", code], cwd=tg.ROOT / "tests",
+                                   stdout=subprocess.PIPE, text=True)
+            folder = os.path.dirname(run.stdout.readline().strip())
+            self.assertTrue(os.path.basename(folder).startswith("guard-test-") and os.path.isdir(folder), folder)
+            run.send_signal(stop)
+            run.communicate(timeout=30)
+            left = os.path.isdir(folder)
+            if left:
+                shutil.rmtree(folder)               # this test's own leftover
+            with self.subTest(stop=stop):
+                self.assertFalse(left, folder)
 
 
 if __name__ == "__main__":
