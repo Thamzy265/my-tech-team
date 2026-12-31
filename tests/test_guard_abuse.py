@@ -28,7 +28,7 @@ class Base(unittest.TestCase):
 # reason it must give. Each holds as few of may_match()'s words as it can, so a
 # word missing there makes its command pass in silence.
 REACH = {
-    "recursive delete": ["rm -r /x"],
+    "recursive delete": ["rm -r /x", "/bin/rm -r /x"],
     "git reset": ["git reset --hard"],
     "discards uncommitted": ["git stash drop", "git stash clear", "git checkout .", "git restore a"],
     "deletes files outside": ["find / -delete", "find ~ -exec rm {} +"],
@@ -43,7 +43,7 @@ REACH = {
                            ("psql", "mysql", "mariadb", "sqlite3", "duckdb", "sqlcmd")]
                           + ["mongosh -e 'TRUNCATE TABLE t'"],
     "administrator": ["sudo ls", "doas ls"],
-    "pipes a download": ["curl x | sh", "wget x | sh"],
+    "pipes a download": ["curl x | sh", "wget x | sh", 'eval "$(curl x)"', ". <(wget x)", 'sh -c "$(curl x)"'],
     "installs or upgrades": ["brew install x", "npm i -g x", "yarn global add x", "bun add -g x",
                              "playwright install", "open https://get.maestro.mobile.dev",
                              "flutter upgrade", "sdkmanager x"],
@@ -207,6 +207,105 @@ class FalseAlarms(Base):
                     "git status  # no git reset --hard",
                     "grep -rn 'sudo ' docs | awk -F: '{print $1}'",
                     'npm test > "$TMPDIR/test.log" 2>&1; git commit -am \'docs: explain sudo x\'')
+
+
+# Fix round 1 added exceptions. Each must stop at its own harmless form.
+class Round1(Base):
+    """Regression locks: a risky command next to a harmless form is still seen."""
+
+    def test_virtualenv_exception_ends_with_the_virtualenv(self):
+        on = "source .venv/bin/activate"
+        self.flagged(*(f"{on} {rest}" for rest in (
+            "&& pip install x; deactivate; pip install y", "&& deactivate && pip install y",
+            "|| pip install y", "&& true || pip install y", "| cat && pip install y", "& pip install y",
+            "&& pip install --user x", "&& pip install x --break-system-packages",
+            "&& /usr/bin/python3 -m pip install y", "&& cd ..\npip install y")),
+            ".venv/bin/python -V && pip install y", f"true | {on} && pip install y",
+            f"({on} && true) && pip install y", f"echo '{on} && ' ; pip install y",
+            ".venv/bin/python -m pip install x && python3 -m pip install y",
+            ".venv/bin/python -m pip install --target /usr/local/lib x", "uv pip install x && pip install y")
+
+    def test_own_pid_exceptions_cover_that_process_only(self):
+        self.flagged("a & PID=$!; PID=1234; kill -9 $PID", "a & PID=$!; read PID < f; kill -9 $PID",
+                     "true && PID=$!; kill -9 $PID", "a & PID=$!; unset PID; kill -9 $PID",
+                     "if false; then a & PID=$!; fi; kill -9 $PID", "a & PID=$!; kill -9 ${PID:-1}",
+                     "kill -9 $! >/dev/null 1234", "kill -9 $! &>/dev/null 1234", "kill -9 $!|| kill -9 1234",
+                     "TMPDIR=/var/run; kill -9 $(cat $TMPDIR/nginx.pid)",
+                     "kill -9 $(cat $TMPDIR/../x.pid)", "kill -9 $(cat a.pid) $(pgrep node)")
+
+    def test_read_only_forms_cover_that_command_only(self):
+        self.flagged("npm ls -g && npm i -g x", "npm ls -g | xargs npm rm -g",
+                     "$(npm prefix -g)/bin/npm install -g x",
+                     "git config --global --get a; git config --global a b",
+                     "git config --global --list --unset a",
+                     "git clean -n && git clean -fd", "git clean -nfd . -f", "git clean -f -- -n",
+                     "launchctl list | xargs launchctl remove", "launchctl print x; launchctl bootout y")
+
+    def test_shutdown_at_command_positions(self):
+        self.flagged("nohup reboot &", "env A=1 shutdown -h now", "if true; then reboot; fi",
+                     "ssh host reboot", 'bash -c "reboot"', "echo y | reboot", "sleep 1 & reboot",
+                     "ls\nreboot", 'X="a b" shutdown -h now', "X=$(date) shutdown -h now",
+                     "time reboot", "/sbin/shutdown -h now")
+
+
+class Round1Open(Base):
+    """Repros of what is still open after fix round 1 (all low)."""
+
+    def test_g18_quoted_shutdown_that_is_only_data(self):
+        self.passes("npm test -- -t 'shutdown'", 'node -e "bus.emit(\'shutdown\')"',
+                    'node -e "server.close(shutdown)"',
+                    "curl -X POST localhost:3000/admin -d '{\"action\":\"shutdown\"}'")
+
+    def test_g19_reboot_forms_the_old_guard_caught(self):
+        self.flagged("adb reboot bootloader", "adb shell reboot -p", "systemctl reboot --force",
+                     "docker exec c1 shutdown -h now", "redis-cli shutdown nosave",
+                     "caffeinate -i shutdown -h now", "find . -exec reboot \\;",
+                     ">log shutdown -h now", "echo reboot | sh")
+
+    def test_g20_virtualenv_pip_still_refused(self):
+        self.passes("source .venv/bin/activate\npip install -r requirements.txt",
+                    "source .venv/bin/activate; pip install -r requirements.txt",
+                    "source .venv/bin/activate &&\npip install -r requirements.txt",
+                    "source .venv/bin/activate && pip install -q x > /dev/null 2>&1 && pip install y",
+                    '"$PWD/.venv/bin/python" -m pip install x')
+
+    def test_g21_virtualenv_pip_that_installs_elsewhere(self):
+        self.flagged(".venv/bin/python -m pip install -qt /usr/local/lib x",
+                     "source .venv/bin/activate && pip install -Ut /opt/lib x",
+                     '.venv/bin/python -m pip install "a; python_version>\'3\'" --user',
+                     "PIP_TARGET=/usr/local/lib .venv/bin/python -m pip install x",
+                     "uv pip install -p /usr/bin/python3 x")
+
+    def test_g22_document_copied_or_moved_then_run(self):
+        self.flagged("echo 'sudo ls' > x.txt; cp x.txt x; chmod +x x; ./x",
+                     "echo 'sudo ls' > x.txt; mv x.txt x.sh; ./x.sh",
+                     "echo 'sudo ls' > x.log; ln -s x.log y; ./y")
+
+    def test_g23_heredoc_inside_backticks(self):
+        self.flagged("echo `cat <<'EOF'\n`; sudo ls; echo `\nEOF\n`")
+
+    def test_g24_pid_that_is_not_ours(self):
+        self.flagged("echo a \\& PID=$!; kill -9 $PID", "kill -9 $(cat /./var/run/nginx.pid)")
+
+    def test_g25_own_pid_still_refused(self):
+        self.passes('kill -9 $(cat "$TMPDIR"/server.pid)', "a & PID=$! # server\nkill -9 $PID",
+                    "for i in 1; do a & PID=$!; kill -9 $PID; done")
+
+    def test_g26_read_only_forms_still_refused(self):
+        self.passes("git -C app clean -nfd", "git -C app config --global --get user.name",
+                    "npm config get prefix -g", "bun pm ls -g", "git config --global user.name")
+
+    def test_g27_commit_message_with_a_hash_before_a_bracket(self):
+        self.passes("git commit -m \"$(cat <<'EOF'\ndocs: issue #5 (git reset --hard\n"
+                    "and `pip install x`) is closed\nEOF\n)\"")
+
+    def test_g28_delete_under_the_global_package_folder(self):
+        self.flagged('rm -rf "$(npm root -g)/typescript"')
+
+    def test_g29_very_long_input_stays_under_the_hook_timeout(self):
+        start = time.monotonic()
+        self.assert_ask(tg.run_guard("\\" * 400000 + "; sudo ls"))
+        self.assertLess(time.monotonic() - start, 10)
 
 
 if __name__ == "__main__":
