@@ -3,10 +3,18 @@
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
 - Stage: build and test. Design: `docs/design/v0.4.0.md`
-- Gates: developer: skill text done, tools done, guard done · tester: tools, behaviour and guard pass; short re-check of the last guard fixes open at 96bd11b · reviewer open · QA open · PM merge waiting
+- Gates: developer: skill text done, tools done, guard done · tester: tools, behaviour and guard pass · reviewer: whole-branch review open · QA open · PM merge waiting
 - Failed rounds: tools 1, skill text 1, guard 1
 - Waiting for the PM: nothing until the gates pass
-- Next: the short guard re-check, then the review of the whole branch
+- Next: the review of the whole branch, then QA in a real session
+
+## 2026-12-31 — v0.4.0 guard — last tester re-check
+- Changed: pass. G18, G19, G21 and G28 are fixed, checked with new variants. The deferred repros kept their assertions. 1 test added (4cbd565) and merged
+- New finding: G30 (low): a quoted `shutdown` or `reboot` that still runs now passes, for example through `trap`, a written file or a pipe to `/bin/sh`. The G18 fix caused it. v0.3.0 caught three of the twelve forms
+- Decision (lead): G30 deferred — owner: developer — due 2027-01-31. `shutdown` normally needs `sudo`, which is still flagged
+- Open findings: low 11 (G16, G17, G20, G22 to G27, G29, G30), all deferred to 2027-01-31
+- Not covered: a live Claude Code session; Linux in this pass
+- Blockers: none
 
 ## 2026-12-31 — v0.4.0 guard — small fixes before review
 - Changed: G18, G19, G21 and G28 fixed and merged (96bd11b). After the merge, `scripts/check.sh` ran 219 tests and passed (9 expected failures, 1 skipped)
