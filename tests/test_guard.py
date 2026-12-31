@@ -499,6 +499,30 @@ FORMS_FLAG = [
     "echo $(cat <<'EOF'\n'('\na)\nsudo ls\nEOF\n)",
     "echo $(cat <<'EOF'\n# (\na)\nsudo ls\nEOF\n)",
     "echo $(cat <<'EOF'\n\\(\na)\nsudo ls\nEOF\n)",
+    '(shutdown -h now)',
+    '$(reboot)',
+    'echo "$(reboot)"',
+    '`reboot`',
+    '"reboot"',
+    "eval 'reboot'",
+    'ssh host "reboot"',
+    "bash -lc 'reboot'",
+    'bash <<< reboot',
+    "X='a b' reboot",
+    '2>/dev/null reboot',
+    'echo a; >log reboot',
+    "adb -s x shell 'reboot'",
+    'docker compose exec web reboot',
+    "printf 'reboot\\n' | sudo sh",
+    'python3 -c "import os; os.system(\'reboot\')"',
+    'node -e "require(\'child_process\').execSync(\'reboot\')"',
+    '.venv/bin/python -m pip install x "a & b" --user',
+    '.venv/bin/python -m pip install \'"\'";" --user',
+    'export PIP_USER=1; .venv/bin/python -m pip install x',
+    'UV_SYSTEM_PYTHON=1 uv pip install x',
+    'x=$(npm root -g); rm -rf "$x/typescript"',
+    'cd "$(npm root -g)" && rm -rf typescript',
+    'find "$(npm prefix -g)" -delete',
 ]
 
 # Harmless forms of commands that have a risky name.
@@ -543,6 +567,12 @@ FORMS_PASS = [
     'npm test > out.log 2>&1; git commit -m "no sudo ls"',
     'npm test > /tmp/out 2>&1; tail -5 /tmp/out; git commit -m "no sudo ls"',
     'git commit -m "$(cat <<\'EOF\'\nfix(x): it isn\'t git reset --hard (ever)\nEOF\n)"',
+    "npx jest -t 'reboot flow'",
+    'node -e "process.on(\'SIGTERM\', shutdown)"',
+    'curl localhost -d "{\\"a\\": \\"reboot\\"}"',
+    'docker compose stop web',
+    'adb devices',
+    'rm -rf dist && npm ls -g',
 ]
 
 # Text repeated up to 60 KB, to find rules whose time grows with the square.

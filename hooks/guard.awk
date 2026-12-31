@@ -736,6 +736,7 @@ function own_kills(s,    full, n, own, re, quiet, m, rest, tmp) {
 # Hides pip installs into a virtualenv (and "uv pip"): "pip" becomes "venv-pip".
 function venv_pip(s,    full, n, pre, rest, all, pip) {
   full = s; n = 0; all = ""
+  if (s ~ /(PIP|UV)_[A-Za-z_]*[+]?=/) return s     # may set another target
   while (match(s, /pip3?[ \t]+install/)) {
     if (++n > 100) return full
     pip = substr(s, RSTART, RLENGTH)
@@ -745,12 +746,15 @@ function venv_pip(s,    full, n, pre, rest, all, pip) {
   }
   return all s
 }
-# Options that install somewhere else, also shortened.
+# Options that install somewhere else, also shortened or grouped (-qt).
 function stays_in_venv(rest) {
   rest = substr(rest, 1, 2000)
   if (length(rest) == 2000) return 0
   match(rest, /^[^;|&\n]*/)
-  return substr(rest, 1, RLENGTH) !~ /--(us|pref|ta|ro|br|py|sy)|[ \t"']-t/
+  rest = substr(rest, 1, RLENGTH)
+  if (rest ~ /--(us|pref|ta|ro|br|py|sy)|[ \t"']-[A-Za-z]*[tp]|\\["']|\\$/) return 0
+  gsub(/'[^']*'|"[^"]*"/, "", rest)
+  return rest !~ /["']/                            # else it ends inside quotes
 }
 # Is pip called through a virtualenv's python, or right after its "activate"?
 # Only "&&" and commands that can't change PATH may stand in between: with ";"
@@ -771,8 +775,10 @@ function in_venv(pre,    venv, word, args, act) {
 
 # Hides commands with a risky name that only read: npm ls -g, git clean -n ...
 # The whole command must fit the pattern, up to its end.
-function read_only(s,    full, n, re, arg, end, m, rest, part, ok) {
+function read_only(s,    full, n, deletes, re, arg, end, m, rest, part, ok) {
   full = s; n = 0
+  # npm's global folder as the place to delete in is not read-only.
+  deletes = s ~ /(^|[^A-Za-z0-9_.-])rm[ \t]|-delete|-exec/
   arg = "([ \t]+[A-Za-z0-9_@./][^ \t\n;|&()$`\"'<>\\\\]*)*"
   end = "[ \t]*([;|&)\n\"'`]|[0-9]?[<>])"
   re["npm"] = "^p?npm([ \t]+OPT)*[ \t]+(ls|list|root|prefix|bin|outdated)([ \t]+OPT|[ \t]+[a-z@][A-Za-z0-9_@./-]*)*"
@@ -788,7 +794,8 @@ function read_only(s,    full, n, re, arg, end, m, rest, part, ok) {
     if (match(part, re[ok] end)) {
       m = substr(part, 1, RLENGTH)
       match(m, re[ok])
-      if (ok != "git" || m !~ /^git[ \t]+clean/ || m ~ /[ \t](-[dfqxX]*n|--dry-run)/) {
+      if (ok == "npm" && deletes && m ~ /[ \t](root|prefix|bin)/) ok = ""
+      else if (ok != "git" || m !~ /^git[ \t]+clean/ || m ~ /[ \t](-[dfqxX]*n|--dry-run)/) {
         add("read-only"); s = substr(rest, RLENGTH + 1); continue
       }
     }
