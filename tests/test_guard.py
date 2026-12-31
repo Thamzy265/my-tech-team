@@ -637,6 +637,17 @@ WORDS_FLAG = [
     "'/sbin/reboot'",
     "bash -c '/usr/sbin/shutdown now'",
     "bash -c '/x|/sbin/reboot'",
+    "tcsh -c reboot",
+    "/bin/ash -c 'reboot'",
+    "mksh -c reboot",
+    "pwsh -c reboot",
+    "script -c 'reboot' log",
+    "flock lock -c 'reboot'",
+    "runuser -c 'reboot'",
+    "bash -c 'if true; then $(curl x); fi'",
+    "bash -c '( $(curl x) )'",
+    "bash -c '{ $(curl x); }'",
+    "bash -c 'X=$(curl x); eval \"$X\"'",
 ]
 
 # Absolute paths below the hook's cwd (C1). The guard runs with HOME=/Users/me.

@@ -36,7 +36,7 @@ ALT_DELETE='Delete only inside the project or a temp folder.'
 # is one only if no name stands before it (not server.close(shutdown)).
 E="([[:space:];|&)\`\"'\\\\]|\$)"
 Q="(\\\\\"|')?"
-SHC="(^|[^A-Za-z0-9_.-])((ba|z|da|k|fi)?sh|su)([[:space:]][^|;&]*)?[[:space:]]-[A-Za-z]*c[[:space:]]"
+SHC="(^|[^A-Za-z0-9_.-])([a-z]*sh|su|script|flock|runuser)([[:space:]][^|;&]*)?[[:space:]]-[A-Za-z]*c[[:space:]]"
 START="(^\"|[;&|{\`!]|(^|[^A-Za-z0-9_/])\\(|<<<|[[:space:]]-exec(dir)?[[:space:]]|${SHC}|(system|exec[A-Za-z]*|spawn[A-Za-z]*|[pP]open|run|call)\\(\\[?)"
 VALUE="(\\\\\"[^\"]*\"|'[^']*'|\\\$\\([^)]*\\)|[^[:space:]\"'])*"
 WRAP="[A-Za-z_][A-Za-z0-9_]*=${VALUE}[[:space:]]+|[0-9&]*[<>]+&?[[:space:]]*[^[:space:]]+[[:space:]]+|(if|then|else|elif|while|until|do|time|exec|eval|nohup|command|builtin|env|xargs|nice|g?timeout|setsid|stdbuf|caffeinate|sudo|doas)[[:space:]]+((-[^[:space:]]*|[0-9]+[smh]?)[[:space:]]+)*|ssh[[:space:]][^|;&]*[[:space:]]"
@@ -124,7 +124,8 @@ elif hasi "(psql|mysql|mariadb|sqlite3|duckdb|sqlcmd|mongosh)[^|;&]*(drop|trunca
 elif has "${W}(/[^[:space:]\"']*/)?(sudo|doas)[[:space:]]"; then
   reason="runs a command as administrator (sudo or doas)"
 elif has "(curl|wget)[^|]*\\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da)?sh([^A-Za-z]|$)" \
-  || has "(((${SHC}|(^|[^A-Za-z0-9_.-])eval[[:space:]])[[:space:]]*${Q}(.*[;&|])?[[:space:]]*(${WRAP})*${Q})|(^|[^A-Za-z0-9_.-])eval[[:space:]][^|;&]*)(\\\$\\(|\`)[[:space:]]*(curl|wget)" \
+  || has "(((${SHC}|(^|[^A-Za-z0-9_.-])eval[[:space:]])[[:space:]]*${Q}(.*[;&|({])?[[:space:]]*(${WRAP})*${Q})|(^|[^A-Za-z0-9_.-])eval[[:space:]][^|;&]*)(\\\$\\(|\`)[[:space:]]*(curl|wget)" \
+  || has "${SHC}.*(\\\$\\(|\`)[[:space:]]*(curl|wget).*[^A-Za-z0-9_-]eval[[:space:]]" \
   || has "(^|[^A-Za-z0-9_-])((ba|z|da|k)?sh|source|\\.)[[:space:]]([^|;&]*[[:space:]])?<\\([[:space:]]*(curl|wget)"; then
   reason="pipes a download into a shell"
 elif has "${W}brew[[:space:]]+(install|uninstall|reinstall|upgrade|tap)" \
