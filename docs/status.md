@@ -3,10 +3,18 @@
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
 - Stage: build and test. Design: `docs/design/v0.4.0.md`
-- Gates: developer: skill text done, tools done, guard fix round 1 done · tester: tools and behaviour pass, guard re-check open at 77c5801 · reviewer open · QA open · PM merge waiting
+- Gates: developer: skill text done, tools done, guard small fixes open (G18, G19, G21, G28) · tester: tools, behaviour and guard pass; short re-check open after the small fixes · reviewer open · QA open · PM merge waiting
 - Failed rounds: tools 1, skill text 1, guard 1
 - Waiting for the PM: nothing until the gates pass
-- Next: the tester re-checks the guard, then the review of the whole branch
+- Next: merge the four small guard fixes, then the review of the whole branch
+
+## 2026-12-31 — v0.4.0 guard — tester re-check
+- Changed: pass. G1 to G15 are fixed, checked with new variants. 16 tests added on `feat/v0.4.0-guard-tests` (6de9311); 12 of them are repros of new low findings
+- Open findings: low 12 (G18 to G29), medium or higher none. The old guard caught G19, G22, G23, G24, G28 and most of G21; G18 is a new false alarm
+- Decisions (lead): fix G18 (quoted "shutdown" is refused), G19 (some reboot and shutdown forms pass), G21 (pip installs outside the virtualenv pass) and G28 (`rm -rf` in the global npm folder passes) before the review, because they are worse than in v0.3.0 and the fixes are small. Deferred: G20, G22 to G27 and G29 — owner: developer — due 2027-01-31
+- G29: input of 400,000 characters takes longer than the 10 s hook timeout, so the command would run. The guard is not a security barrier
+- Not covered: a live Claude Code session; Linux in this pass (the developer checked it)
+- Blockers: none
 
 ## 2026-12-30 — v0.4.0 guard — fix round 1
 - Changed: G1 to G15 fixed and merged (77c5801). The tester's repros are unchanged. After the merge, `scripts/check.sh` passed; the developer's run had 203 passing tests and 2 expected failures (G16, G17)
