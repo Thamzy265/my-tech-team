@@ -28,7 +28,7 @@ safe=""
 ALT_TREE='To see or test old code, use a throwaway worktree in a temp folder (git worktree add --detach /tmp/old-code COMMIT). To clear uncommitted work, commit it first.'
 ALT_KILL='Save the PID when you start a process (server & echo $! > server.pid) and stop only that one (kill -9 $(cat server.pid)).'
 ALT_INSTALL='Use a project-local install (for Python: .venv/bin/python -m pip install), or ask once for this tool.'
-ALT_DELETE='Delete only inside the project or a temp folder.'
+ALT_DELETE='Delete only inside the project, by a path relative to the project folder, or in a temp folder.'
 
 # The end of a word. Then a command position for shutdown and reboot, which are
 # also common words in code: the start of a command, after assignments, wrappers

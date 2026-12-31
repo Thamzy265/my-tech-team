@@ -339,7 +339,7 @@ class LastFixesOpen(Base):
                      "python3 -c \"import subprocess; subprocess.check_output(['reboot'])\"")
 
 
-P = tg.PROJECT  # /Users/me/proj, below the HOME=/Users/me the guard runs with
+P = tg.PROJECT  # a real folder with a .git, below the HOME the guard runs with
 
 
 class Review(Base):
@@ -361,14 +361,16 @@ class Review(Base):
                     "/System/Volumes/Data", "/System/Volumes/Data/Users/me", "/Applications/x", "/data",
                     "/Users/me/proj//"):
             with self.subTest(cwd=cwd):
+                self.assertEqual(tg.project_folder(cwd), "")     # refused also if it had a .git
                 self.assert_ask(tg.run_guard(f"rm -rf {cwd.rstrip('/')}/sub", cwd=cwd))
 
     def test_c1_first_or_nested_cwd_keys_do_not_count(self):
-        command = json.dumps("rm -rf /Users/me/other/x")
-        for payload in ('{"cwd":"/Users/me/other","cwd":"%s","tool_input":{"command":%s}}' % (P, command),
-                        '{"tool_input":{"command":%s},"x":{"cwd":"/Users/me/other"}}' % command,
-                        '{"cwd":"\\u002fUsers\\u002fme","tool_input":{"command":%s}}' % command,
-                        '{"cwd":"/Users/me/other\\n/x","tool_input":{"command":%s}}' % command):
+        other = tg.OTHER                                         # has a .git, like P
+        command = json.dumps(f"rm -rf {other}/x")
+        for payload in ('{"cwd":"%s","cwd":"%s","tool_input":{"command":%s}}' % (other, P, command),
+                        '{"tool_input":{"command":%s},"x":{"cwd":"%s"}}' % (command, other),
+                        '{"cwd":"%s","tool_input":{"command":%s}}' % (tg.make_repo(tg.HOME).replace("/", "\\u002f"), command),
+                        '{"cwd":"%s\\n/x","tool_input":{"command":%s}}' % (other, command)):
             with self.subTest(payload=payload):
                 self.assert_ask(tg.run_raw(payload))
 
