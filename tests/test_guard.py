@@ -1,3 +1,4 @@
+import atexit
 import json
 import os
 import re
@@ -5,6 +6,7 @@ import resource
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -12,6 +14,48 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GUARD = ROOT / "hooks" / "guard.sh"
+
+
+def make_home():
+    """An empty home folder for the guard's file tests, removed at the end.
+
+    It lies in the git-ignored qa-artifacts/, because the guard excuses temp
+    folders anyway. If the checkout itself is in a temp folder, the same place
+    gets a name that doesn't start with /tmp or /var/folders.
+    """
+    place = ROOT / "qa-artifacts"
+    if not re.fullmatch(r"[A-Za-z0-9_./-]+", str(place)):
+        place = Path(tempfile.gettempdir()).resolve()     # the tests don't quote it
+    place.mkdir(exist_ok=True)
+    folder = tempfile.mkdtemp(prefix="guard-test-", dir=place)
+
+    def remove():
+        shutil.rmtree(folder)
+        if place.name == "qa-artifacts" and not any(place.iterdir()):
+            place.rmdir()
+    atexit.register(remove)
+    if re.match(r"(/private)?/(tmp|var/folders)/", folder):
+        other_name = "/System/Volumes/Data" if sys.platform == "darwin" else f"/proc/{os.getpid()}/root"
+        folder = other_name + folder
+        assert os.path.isdir(folder), f"no name outside the temp folders for {folder}"
+    return folder + "/me"
+
+
+def make_repo(path, worktree=False):
+    """Not a real repository: the guard only looks for .git."""
+    git = Path(path) / ".git"
+    if worktree:
+        git.parent.mkdir(parents=True, exist_ok=True)
+        git.write_text("gitdir: /x\n")
+    else:
+        git.mkdir(parents=True, exist_ok=True)
+        (git / "HEAD").write_text("ref: refs/heads/main\n")
+    return str(path)
+
+
+HOME = make_home()
+PROJECT = make_repo(HOME + "/proj")
+OTHER = make_repo(HOME + "/other")
 
 MUST_ASK = [
     "rm -rf ~/projects/old",
@@ -608,7 +652,7 @@ LONG_RUNS = [
     "find ", "emulator", "adb ", "psql ", "curl ", "curl $(", "sh -c ", "eval ", "shutdown ",
     "X=1 ", "ssh ", "nohup ", "[", "]", "TMPDIR", "$TMPDIR/", "dd ", "dd   ", "env", "venv", "../",
     "e2e:", "bash -c ", "bash -c x;", "eval '", "'/(a|", "'/a|b/ ", "npx playwright install a ",
-    "npx playwright install --dry-run;", "rm -r /Users/me/proj/a ", "/Users/me/proj/", "find /Users/me/proj/a b ",
+    "npx playwright install --dry-run;", f"rm -r {PROJECT}/a ", f"{PROJECT}/", f"find {PROJECT}/a b ",
     "kill -9 $(cat /tmp/a.pid) ",
 ]
 
@@ -650,8 +694,7 @@ WORDS_FLAG = [
     "bash -c 'X=$(curl x); eval \"$X\"'",
 ]
 
-# Absolute paths below the hook's cwd (C1). The guard runs with HOME=/Users/me.
-PROJECT = "/Users/me/proj"
+# Absolute paths below the hook's cwd, a project root (C1).
 IN_PROJECT_PASS = [
     f"rm -rf {PROJECT}/dist",
     f"rm -rf {PROJECT}/dist/ {PROJECT}/a.b/c-d /tmp/x",
@@ -782,13 +825,21 @@ def run_guard(command, description="test", agent_type=None, setting=None, shell=
     return run_raw(json.dumps(data, ensure_ascii=False), setting, shell)
 
 
-def run_raw(payload, setting=None, shell="sh", home="/Users/me"):
+def run_raw(payload, setting=None, shell="sh", home=HOME):
     env = {k: v for k, v in os.environ.items() if k not in ("MY_TECH_TEAM_GUARD", "HOME")}
     if home is not None:
         env["HOME"] = home
     if setting is not None:
         env["MY_TECH_TEAM_GUARD"] = setting
     return subprocess.run([shell, str(GUARD)], input=payload, capture_output=True, text=True, timeout=30, env=env)
+
+
+def project_folder(cwd, home="/Users/me"):
+    """What guard.awk makes of a cwd, before it looks for .git there."""
+    code = (GUARD.parent / "guard.awk").read_text().replace("\nEND {", "\nfunction unused() {", 1)
+    code += '\nBEGIN { print project_folder(ENVIRON["DIR"], ENVIRON["HOME"]); exit }\n'
+    env = {**os.environ, "LC_ALL": "C", "DIR": cwd, "HOME": home}
+    return subprocess.run(["awk", code], input="", capture_output=True, text=True, check=True, env=env).stdout.strip("\n")
 
 
 class Guard(unittest.TestCase):
@@ -874,44 +925,84 @@ class Guard(unittest.TestCase):
         self.each(IN_PROJECT_FLAG, self.assert_ask, cwd=PROJECT)
 
     def test_unusable_cwd_excuses_nothing(self):
-        for cwd in (None, "", "/", "proj", "./proj", "~/proj", "/Users", "/Users/", "/Users/me", "/Users/me/", "/users/ME",
-                    "/Users/me/.", "/Users/me/proj/..", "/Users/me/x/../proj", "/Users//me", "/Users/other", "/etc",
+        for cwd in ("", "/", "proj", "./proj", "~/proj", "/Users", "/Users/", "/Users/me", "/Users/me/", "/users/ME",
+                    "/Users/me/.", "/Users/me/proj/..", "/Users/me/proj//", "/Users/me/x/../proj", "/Users//me", "/Users/other", "/etc",
                     "/etc/nginx", "/usr/local", "/opt/app", "/Users/me/Library/x", "/Users/me/.ssh", "/Users/me/proj/.git",
-                    "/Users/me/caf\u00e9?", 5, ["/Users/me/proj"], {"cwd": "/Users/me/proj"}):
-            target = cwd.rstrip("/") if isinstance(cwd, str) else "/Users/me/proj"
+                    "/Users/me/caf\u00e9?"):
             with self.subTest(cwd=cwd):
-                self.assert_ask(run_guard(f"rm -rf {target if target[:1] == '/' else '/Users/me/' + target}/dist", cwd=cwd))
+                self.assertEqual(project_folder(cwd), "")
+                self.assert_ask(run_guard(f"rm -rf {cwd.rstrip('/') if cwd[:1] == '/' else '/Users/me/' + cwd}/dist", cwd=cwd))
+        for cwd in ("/Users/me/proj", "/Users/me/a/b", "/srv/app/x"):
+            self.assertEqual(project_folder(cwd), cwd)
+        # With a .git in place, so that it isn't the missing .git that decides.
+        for cwd in (HOME, HOME + "/", os.path.dirname(HOME), HOME + "/Library/x", HOME + "/.ssh", PROJECT + "/.git"):
+            make_repo(cwd)
+            with self.subTest(cwd=cwd):
+                self.assert_ask(run_guard(f"rm -rf {cwd.rstrip('/')}/dist", cwd=cwd))
+        for cwd in (None, "proj", HOME + "/x/../proj", PROJECT + "/.", 5, [PROJECT], {"cwd": PROJECT}):
+            with self.subTest(cwd=cwd):
+                self.assert_ask(run_guard(f"rm -rf {PROJECT}/dist", cwd=cwd))
         for home in (None, "", "relative"):
             with self.subTest(home=home):
                 self.assert_ask(run_raw(json.dumps({"cwd": PROJECT, "tool_input": {"command": f"rm -rf {PROJECT}/dist"}}), home=home))
 
+    def test_cwd_that_is_not_a_project_root_excuses_nothing(self):
+        wide = HOME + "/Developer"
+        app = make_repo(wide + "/Personal/app")
+        os.makedirs(app + "/api")
+        for cwd in (wide, wide + "/Personal", app + "/api", HOME + "/not-there"):
+            target = app + "/api/dist" if cwd.startswith(app) else cwd + "/Personal"
+            self.each([f"rm -rf {target}", f"rm -rf {target}/", f'rm -rf "{target}"', f"find {target} -delete",
+                       f"find {target} -exec rm {{}} +", f"chmod -R 777 {target}", f"chown -R me {target}",
+                       f"kill -9 $(cat {target}/x.pid)"], self.assert_ask, cwd=cwd)
+        self.assert_ask(run_guard(f"rm -rf {app}", cwd=wide))
+        self.assert_silent(run_guard(f"rm -rf {app}/api/dist", cwd=app))
+
+    def test_worktree_is_a_project_root(self):
+        tree = make_repo(HOME + "/tree", worktree=True)
+        self.each([f"rm -rf {tree}/dist", f"find {tree}/dist -delete", f"kill -9 $(cat {tree}/x.pid)"],
+                  self.assert_silent, cwd=tree, agent_type=TEAM)
+        self.assert_ask(run_guard(f"rm -rf {tree}", cwd=tree))
+
+    def test_repository_inside_the_project_is_flagged(self):
+        root = make_repo(HOME + "/mono")
+        make_repo(root + "/libs/a")
+        make_repo(root + "/my lib")
+        make_repo(root + "/trees/b", worktree=True)
+        self.each([f"rm -rf {root}/libs/a", f"rm -rf {root}/libs/a/", f"rm -rf {root}/libs/a/*", f'rm -rf "{root}/my lib"',
+                   f"rm -rf {root}/trees/b", f"rm -rf {root}/dist {root}/trees/b", f"find {root}/libs/a -delete",
+                   f"chmod -R 777 {root}/libs/a", "rm -rf" + f" {root}/x" * 60 + f" {root}/libs/a"], self.assert_ask, cwd=root)
+        self.each([f"rm -rf {root}/libs/a/dist", f'rm -rf "{root}/my lib/dist"', f"rm -rf {root}/dist {root}/build"],
+                  self.assert_silent, cwd=root)
+
     def test_cwd_is_taken_from_the_hook_input_only(self):
-        fake = '"cwd":"/Users/me/other"'
-        for cmd in (f"rm -rf /Users/me/other/x # {fake}", f"rm -rf /Users/me/other/x '\"}},{fake},{{'",
-                    f"cwd=/Users/me/other; rm -rf /Users/me/other/x"):
+        fake = f'"cwd":"{OTHER}"'
+        self.assert_silent(run_guard(f"rm -rf {OTHER}/x", cwd=OTHER))
+        for cmd in (f"rm -rf {OTHER}/x # {fake}", f"rm -rf {OTHER}/x '\"}},{fake},{{'",
+                    f"cwd={OTHER}; rm -rf {OTHER}/x"):
             with self.subTest(cmd=cmd):
                 self.assert_ask(run_guard(cmd, cwd=PROJECT))
                 self.assert_ask(run_guard(cmd))
-        self.assert_ask(run_guard("rm -rf /Users/me/other/x", fake, extra_input={"cwd": "/Users/me/other"}))
+        self.assert_ask(run_guard(f"rm -rf {OTHER}/x", fake, extra_input={"cwd": OTHER}))
 
     def test_cwd_with_unusual_characters(self):
-        for cwd in ("/Users/me/my proj", "/Users/me/p.r+o[j](1)", "/Users/me/a&b;c", "/Users/me/caf\u00e9"):
+        for name in ("my proj", "p.r+o[j](1)", "a&b;c", "caf\u00e9"):
+            cwd = make_repo(f"{HOME}/{name}")
             with self.subTest(cwd=cwd):
                 self.assert_silent(run_guard(f'rm -rf "{cwd}/dist"', cwd=cwd))
                 self.assert_silent(run_guard(f"rm -rf '{cwd}/dist'", cwd=cwd))
                 self.assert_ask(run_guard(f"rm -rf '{cwd}'", cwd=cwd))
-        self.assert_ask(run_guard("rm -rf /Users/me/my proj/dist", cwd="/Users/me/my proj"))
-        self.assert_ask(run_guard("rm -rf /Users/me/pXr/dist", cwd="/Users/me/p.r"))
-        self.assert_ask(run_guard('rm -rf "/Users/me/$X/dist"', cwd="/Users/me/$X"))
-        self.assert_ask(run_guard("rm -rf '/Users/me/it's/dist'", cwd="/Users/me/it's"))
-        self.assert_ask(run_guard('rm -rf "/Users/me/a"b/dist"', cwd='/Users/me/a"b'))
+        for name, cmd in (("my proj", "rm -rf %s/my proj/dist"), ("p.r", "rm -rf %s/pXr/dist"), ("$X", 'rm -rf "%s/$X/dist"'),
+                          ("it's", "rm -rf '%s/it's/dist'"), ('a"b', 'rm -rf "%s/a"b/dist"')):
+            with self.subTest(name=name):
+                self.assert_ask(run_guard(cmd % HOME, cwd=make_repo(f"{HOME}/{name}")))
 
     def test_pid_file_below_the_project_passes(self):
         cmd = f"kill -9 $(cat {PROJECT}/tmp/server.pid)"
         self.assert_silent(run_guard(cmd, cwd=PROJECT))
         self.assert_ask(run_guard(cmd))
-        self.assert_ask(run_guard(cmd, cwd="/Users/me/other"))
-        self.assert_ask(run_guard("kill -9 $(cat /Users/me/proj-old/server.pid)", cwd=PROJECT))
+        self.assert_ask(run_guard(cmd, cwd=OTHER))
+        self.assert_ask(run_guard(f"kill -9 $(cat {PROJECT}-old/server.pid)", cwd=PROJECT))
 
     def test_team_agents_are_refused(self):
         self.each(MUST_ASK, self.assert_deny, agent_type=TEAM)
@@ -933,6 +1024,8 @@ class Guard(unittest.TestCase):
     def test_refusal_names_a_safe_alternative(self):
         for cmd, words in (
             ("git reset --hard", ("throwaway worktree", "commit it first")),
+            ("rm -rf /x", ("Delete only inside the project, by a path relative to the project folder, or in a temp folder.",)),
+            ("find /x -delete", ("by a path relative to the project folder",)),
             ("git checkout -- .", ("throwaway worktree", "commit it first")),
             ("killall node", ("Save the PID",)),
             ("npm install -g x", ("project-local install",)),

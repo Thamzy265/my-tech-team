@@ -749,7 +749,7 @@ function own_pid_files(m,    p) {
     p = substr(m, RSTART, RLENGTH); m = substr(m, RSTART + RLENGTH)
     sub(/^cat[ \t]+"?/, "", p)
     if (p ~ /\.\.|\/\//) return 0
-    if (p ~ "^[/~]" && p !~ /^(\/private)?\/(tmp|var\/folders)\// && !(project != "" && index(p, project "/") == 1)) return 0
+    if (p ~ "^[/~]" && p !~ /^(\/private)?\/(tmp|var\/folders)\// && !(project != "" && index(p, project "/") == 1 && is_project_root())) return 0
   }
   return 1
 }
@@ -854,7 +854,7 @@ function playwright_lists(s,    full, n, pre, rest, m) {
 function project_folder(dir, home,    low, parts) {
   sub(/\/$/, "", dir); sub(/\/$/, "", home)
   if (dir !~ "^/[^/]" || home !~ "^/[^/]") return ""
-  if (dir ~ /["'`\\$*?\001-\037\177]|\/\// || dir ~ /\/\.\.?(\/|$)/) return ""
+  if (dir ~ /["'`\\$*?\001-\037\177]|\/\// || dir ~ /\/(\.\.?(\/|$)|$)/) return ""
   low = tolower(dir); home = tolower(home)
   if (index(home "/", low "/") == 1 || (low "/") ~ /\/\.git\//) return ""
   if (index(low, home "/") == 1) return substr(low, length(home) + 2) ~ /^(\.|library(\/|$))/ ? "" : dir
@@ -865,10 +865,23 @@ function project_folder(dir, home,    low, parts) {
   return parts >= 2 ? dir : ""
 }
 
+# A folder that holds several projects must not pass for one, so the cwd counts
+# only with its own .git (a file in a worktree). Asked at most once.
+function is_project_root() {
+  if (!asked) { asked = 1; root = shell_test("-e", project) }
+  return root
+}
+# Runs [ op dir/.git ] in a shell: awk can't do it, and stops with an error when
+# it reads a folder. The callers let no single quote or new line into dir.
+function shell_test(op, dir) {
+  if (dir ~ /['\n]/) return 0
+  return system("[ " op " '" dir "/.git' ]") == 0
+}
+
 # Turns every absolute path below the project into "project-file". Only a whole
 # word counts, plain or in one pair of quotes. When unsure, s stays as it is.
 function project_paths(s,    full, w, q, p, i, reread) {
-  if (project == "" || !index(s, project "/") || length(s) > 10000) return s
+  if (project == "" || !index(s, project "/") || length(s) > 10000 || !is_project_root()) return s
   if (s !~ /(^|[^A-Za-z0-9_.-])(rm|find|chmod|chown)[ \t]/ || s ~ /<<|\$["']/) return s
   # The path may mean another machine or another root folder here.
   if (s ~ /(^|[^A-Za-z0-9_.-])(ssh|mosh|docker|podman|kubectl|adb|chroot|nsenter)[ \t]/) return s
@@ -912,5 +925,8 @@ function in_project(w, reread,    q, inside) {
   inside = tolower(substr(w, length(project) + 2))
   sub(/\/$/, "", inside)
   # Not the project itself, "/*", ".", "..", ".git" or a pattern that may mean one.
-  return inside !~ "^([*?/]|$)|//|(^|/)[.]([.]?|git|[^/]*[*?][^/]*)(/|$)"
+  if (inside ~ "^([*?/]|$)|//|(^|/)[.]([.]?|git|[^/]*[*?][^/]*)(/|$)") return 0
+  # Not a repository of its own. After 50 paths, stop asking and excuse nothing.
+  sub("/[*]?$", "", w)
+  return ++nested <= 50 && shell_test("! -e", w)
 }
