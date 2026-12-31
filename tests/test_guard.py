@@ -724,7 +724,6 @@ ASK_FIRST = {
     "git -C <path> reset --hard": "discards work: named as an example (host-safety)",
     "git checkout -- .": "discards work: named as an example (host-safety)",
     "git reset --hard": "discards work: named as something to ask for first",
-    "git restore": "discards work: named as an example (host-safety)",
     "git stash drop": "discards work: named as an example (host-safety)",
     "git clean -f": "deletes files: named as something to ask for first",
     "git clean -fdx": "deletes files: named as an example (host-safety)",
@@ -847,6 +846,8 @@ class Guard(unittest.TestCase):
         self.assertGreater(len(commands), 200)
         self.assertIn("npx playwright install --dry-run chromium", commands)
         self.each([filled_in(c) for c in commands if c not in ASK_FIRST], self.assert_silent, agent_type=TEAM)
+        self.assertEqual([c for c in ASK_FIRST if c not in commands], [], "no longer in the skills")
+        self.each([filled_in(c) for c in ASK_FIRST], self.assert_deny, agent_type=TEAM)
 
     def test_own_processes_pass(self):
         self.each(OWN_PASS, self.assert_silent)
