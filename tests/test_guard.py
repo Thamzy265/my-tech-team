@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import resource
 import shutil
 import subprocess
@@ -9,7 +10,8 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-GUARD = Path(__file__).resolve().parent.parent / "hooks" / "guard.sh"
+ROOT = Path(__file__).resolve().parent.parent
+GUARD = ROOT / "hooks" / "guard.sh"
 
 MUST_ASK = [
     "rm -rf ~/projects/old",
@@ -412,6 +414,16 @@ OWN_FLAG = [
 # Harmless forms (own venv, own PID, read-only) next to, or faking, a risky one,
 # and other spellings of risky commands.
 FORMS_FLAG = [
+    "npx playwright install --dry-run && npx playwright install",
+    "npx playwright install; echo --dry-run",
+    "npx playwright install chromium | grep -- --list",
+    "npx playwright install --dry-run > log --with-deps",
+    "npx playwright install --with-deps --list",
+    "npx playwright install -- --dry-run",
+    "npx playwright install --dry-runs",
+    "npx playwright install '--dry-run chromium'",
+    "npm exec playwright install --dry-run",  # npm takes --dry-run for itself
+    "npx playwright install-deps --dry-run",
     'sudo reboot',
     'nohup shutdown -h now',
     'bash -c "reboot"',
@@ -528,6 +540,10 @@ FORMS_FLAG = [
 
 # Harmless forms of commands that have a risky name.
 FORMS_PASS = [
+    "npx playwright install --dry-run chromium",
+    "npx playwright install chromium --dry-run 2>&1 | tail -3",
+    "npx playwright install --list",
+    "cd e2e && pnpm exec playwright install --dry-run",
     'xcrun simctl shutdown booted',
     'echo reboot now',
     'npm run shutdown',
@@ -618,6 +634,50 @@ WORDS_FLAG = [
 TEAM = "my-tech-team:developer"
 
 
+# Commands in the skills that the guard refuses a role on purpose, with the
+# reason. Everything else that a skill names must pass.
+ASK_FIRST = {
+    "brew install mobile-dev-inc/tap/maestro": "install: the PM is asked once",
+    "npx playwright install chromium": "install: the PM is asked once",
+    "npx playwright install": "install: the PM is asked once (host-safety)",
+    "pip install pytest-playwright": "install: goes into a virtualenv, or the PM is asked once",
+    "git -C <path> reset --hard": "discards work: named as an example (host-safety)",
+    "git checkout -- .": "discards work: named as an example (host-safety)",
+    "git reset --hard": "discards work: named as something to ask for first",
+    "git restore": "discards work: named as an example (host-safety)",
+    "git stash drop": "discards work: named as an example (host-safety)",
+    "git clean -f": "deletes files: named as something to ask for first",
+    "git clean -fdx": "deletes files: named as an example (host-safety)",
+    "simctl erase": "erases app data: named as an example (host-safety)",
+    "-wipe-data": "erases app data: named as an example (host-safety)",
+    "npm -g": "global install: named as an example (host-safety)",
+    "bun -g": "global install: named as an example (host-safety)",
+    "brew install": "global install: named as an example (host-safety)",
+    "curl … | bash": "runs a download: named as an example (host-safety)",
+    "kill -9 <number>": "foreign process: named as an example (host-safety)",
+    "pkill <name>": "foreign process: named as an example (host-safety)",
+}
+
+
+def skill_commands():
+    """Every code span, and every line of a shell block, in the skills and agents."""
+    found = {}
+    for folder in ("skills", "agents"):
+        for path in sorted((ROOT / folder).rglob("*.md")):
+            text = path.read_text()
+            for block in re.findall(r"^ *```(?:bash|sh|shell|console)\n(.*?)^ *```", text, re.M | re.S):
+                for line in block.splitlines():
+                    found.setdefault(line.strip().removeprefix("$ "), path.name)
+            for span in re.findall(r"(?<!`)`([^`\n]+)`(?!`)", text):
+                found.setdefault(span, path.name)
+    return found
+
+
+def filled_in(command):
+    command = command.replace("<scratch>", "/tmp/scratch").replace("<number>", "1234")
+    return re.sub(r"<[^<>]+>", "x", command)
+
+
 def run_guard(command, description="test", agent_type=None, setting=None, shell="sh", extra_input=None):
     data = {
         "hook_event_name": "PreToolUse",
@@ -697,6 +757,12 @@ class Guard(unittest.TestCase):
 
     def test_downloads_and_shutdowns_that_run_are_flagged(self):
         self.each(WORDS_FLAG, self.assert_ask)
+
+    def test_commands_in_the_skills_are_not_refused(self):
+        commands = skill_commands()
+        self.assertGreater(len(commands), 200)
+        self.assertIn("npx playwright install --dry-run chromium", commands)
+        self.each([filled_in(c) for c in commands if c not in ASK_FIRST], self.assert_silent, agent_type=TEAM)
 
     def test_own_processes_pass(self):
         self.each(OWN_PASS, self.assert_silent)

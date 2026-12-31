@@ -126,7 +126,7 @@ function both_forms(s,    joined) {
   gsub(/\\\n/, " ", s)
   return hide_harmless(s) "\n" hide_harmless(joined)
 }
-function hide_harmless(s) { return read_only(venv_pip(own_kills(own_vars(s)))) }
+function hide_harmless(s) { return playwright_lists(read_only(venv_pip(own_kills(own_vars(s))))) }
 
 # ---------------------------------------------------------------- quick filter
 
@@ -709,6 +709,11 @@ function own_refs(s, ref,    n, part, i) {
   return joined_text()
 }
 
+# Only output to nowhere, and then the end of the command.
+function quiet_end() {
+  return "([ \t]*([0-9]?>>?[ \t]*/dev/null|[0-9]?>&[0-9]|&>[ \t]*/dev/null))*[ \t]*[\"']?[ \t]*([;|)\n]|&[^>]|&&|$)"
+}
+
 # Hides "kill -9 $!", "kill -9 %1", "kill -9 $(cat x.pid)" and "pkill -P $$",
 # but only if every process in the list is the command's own.
 function own_kills(s,    full, n, own, re, quiet, m, rest, tmp) {
@@ -717,8 +722,7 @@ function own_kills(s,    full, n, own, re, quiet, m, rest, tmp) {
   tmp = tmp ~ /TMPDIR/ ? "" : "([$]TMPDIR/|[$][{]TMPDIR[}]/)?"       # not if it is set here
   own = "\"?([$][!$]|%[0-9]+|[$][(]cat[ \t]+\"?" tmp "[^ \t\n;|&()$`\"'<>*?]+[.]pid\"?[)])\"?"
   re = "(^|[^A-Za-z0-9_./-])(kill[ \t]+(-[sn][ \t]+|-)(SIG)?(9|KILL)|pkill([ \t]+-(SIG)?(9|KILL|15|TERM))?[ \t]+-P)([ \t]+" own ")+"
-  # Then only output to nowhere, and the end of the command.
-  quiet = "^([ \t]*([0-9]?>>?[ \t]*/dev/null|[0-9]?>&[0-9]|&>[ \t]*/dev/null))*[ \t]*[\"']?[ \t]*([;|)\n]|&[^>]|&&|$)"
+  quiet = "^" quiet_end()
   while (match(s, re)) {
     if (++n > 100) { joined_text(); return full }
     m = substr(s, RSTART, RLENGTH)
@@ -800,6 +804,26 @@ function read_only(s,    full, n, deletes, re, arg, end, m, rest, part, ok) {
       }
     }
     add(substr(rest, 1, 3)); s = substr(rest, 4)
+  }
+  return joined_text() s
+}
+
+# Hides "playwright install" with --dry-run or --list, which only print. With
+# any other option it stays: --with-deps installs system packages even then.
+# "npm exec" is not accepted, because npm takes --dry-run for itself.
+function playwright_lists(s,    full, n, pre, rest, m) {
+  full = s; n = 0
+  while (match(s, /playwright[ \t]+install[ \t]/)) {
+    if (++n > 100) { joined_text(); return full }
+    pre = substr(s, 1, RSTART - 1); rest = substr(s, RSTART); m = substr(rest "\n", 1, 400)
+    add(pre)
+    if (before(pre, length(pre) + 1, 100) ~ /(^|[ \t\n;&|(])((npx|bunx|yarn|pnpm|pnpm[ \t]+exec)[ \t]+)$|(^|[\n;&|(])[ \t]*$/ \
+        && match(m, "^playwright[ \t]+install([ \t]+[A-Za-z0-9][A-Za-z0-9_.-]*)*[ \t]+--(dry-run|list)([ \t]+[A-Za-z0-9][A-Za-z0-9_.-]*)*" quiet_end())) {
+      match(m, /--(dry-run|list)/)
+      add("read-only"); s = substr(rest, RSTART + RLENGTH)
+      continue
+    }
+    add(substr(rest, 1, 10)); s = substr(rest, 11)
   }
   return joined_text() s
 }
