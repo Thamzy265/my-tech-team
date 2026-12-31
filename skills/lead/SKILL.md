@@ -285,7 +285,6 @@ Ask one question at a time, most important first, with 2 to 4 options and your r
 
 Use `references/pm-update.md` for every update, and `references/check-steps.md` for every finished task. The format is fixed: every line, every role in the blockers table, "none" where empty. Plain language, no jargon.
 
-
 ## Host safety
 
 Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first — say the exact command, why, what it changes and how to undo it, then wait for a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook asks the PM before most of these commands in your session, and refuses them from a role agent; it never replaces asking.
