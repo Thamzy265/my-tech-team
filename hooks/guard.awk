@@ -734,12 +734,24 @@ function own_kills(s,    full, n, own, re, quiet, m, rest, tmp) {
     rest = substr(s, RSTART + RLENGTH)
     add(substr(s, 1, RSTART - 1))
     if ((substr(rest, 1, 200) (length(rest) > 200 ? "\001" : "")) ~ quiet \
-        && m !~ /\.\.|\/\/|cat[ \t]+"?(\/private)?\/(var\/run|run|etc|usr|opt|Library)\//)
+        && own_pid_files(m))
       add((m ~ /^p?kill/ ? "" : substr(m, 1, 1)) "own-process")
     else add(m)
     s = rest
   }
   return joined_text() s
+}
+
+# Is each file in "$(cat x.pid)" a relative path, in the project or in a temp
+# folder? Any other PID file belongs to another program.
+function own_pid_files(m,    p) {
+  while (match(m, /cat[ \t]+"?[^ \t")]+/)) {
+    p = substr(m, RSTART, RLENGTH); m = substr(m, RSTART + RLENGTH)
+    sub(/^cat[ \t]+"?/, "", p)
+    if (p ~ /\.\.|\/\//) return 0
+    if (p ~ /^[\/~]/ && p !~ /^(\/private)?\/(tmp|var\/folders)\// && !(project != "" && index(p, project "/") == 1)) return 0
+  }
+  return 1
 }
 
 # Hides pip installs into a virtualenv (and "uv pip"): "pip" becomes "venv-pip".

@@ -397,6 +397,11 @@ OWN_FLAG = [
     "kill -9 $! $(pgrep node)",
     "kill -9 $(cat server.pid other.txt)",
     "kill -9 $(cat /var/run/nginx.pid)",
+    "kill -9 $(cat ~/.pm2/pm2.pid)",
+    "kill -9 $(cat /Users/me/other-app/tmp/server.pid)",
+    "kill -9 $(cat /tmp/a.pid) $(cat /Users/me/other-app/tmp/server.pid)",
+    "kill -9 $(cat /tmpx/a.pid)",
+    "pkill -P $(cat ../other/a.pid)",
     "kill -9 $(cat a.pid; pgrep node)",
     "kill -9 $(pgrep node)",
     "kill -9 $PID",
@@ -886,6 +891,13 @@ class Guard(unittest.TestCase):
         self.assert_ask(run_guard('rm -rf "/Users/me/$X/dist"', cwd="/Users/me/$X"))
         self.assert_ask(run_guard("rm -rf '/Users/me/it's/dist'", cwd="/Users/me/it's"))
         self.assert_ask(run_guard('rm -rf "/Users/me/a"b/dist"', cwd='/Users/me/a"b'))
+
+    def test_pid_file_below_the_project_passes(self):
+        cmd = f"kill -9 $(cat {PROJECT}/tmp/server.pid)"
+        self.assert_silent(run_guard(cmd, cwd=PROJECT))
+        self.assert_ask(run_guard(cmd))
+        self.assert_ask(run_guard(cmd, cwd="/Users/me/other"))
+        self.assert_ask(run_guard("kill -9 $(cat /Users/me/proj-old/server.pid)", cwd=PROJECT))
 
     def test_team_agents_are_refused(self):
         self.each(MUST_ASK, self.assert_deny, agent_type=TEAM)
