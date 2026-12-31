@@ -3,10 +3,19 @@
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
 - Stage: re-check after the whole-branch review. Design: `docs/design/v0.4.0.md`
-- Gates: developer: review fixes done · tester: re-check open · reviewer: block at 4eb46b0, re-review open · QA open · PM merge waiting
+- Gates: developer: review fixes done · tester: re-check pass, one guard follow-up open · reviewer: block at 4eb46b0, re-review open · QA open · PM merge waiting
 - Failed rounds: tools 1, skill text 1, guard 1, whole-branch review 1
 - Waiting for the PM: how much of the usage review and the v0.4.0 deck may go public (P1), and which email new commits use; both before any push
 - Next: tester re-check, reviewer re-review in one pass, then QA in a real session
+
+## 2026-12-31 — v0.4.0 — tester re-check of the review fixes: pass
+- Changed: the tester passed C1 to C8 (5c43b96, 12 tests added, merged at 4653958). `test_guard_abuse.py` has 4 new expected failures
+- New low findings: G31 (an absolute project delete is refused when unrelated text such as `docker compose` is in the command), G32 (`powershell -c 'shutdown'` passes), G34 (`playwright@<version> install` passes), G35 (some dry-run forms are refused); G33 fixed. An older gap: `find -L` or `find -H` on an outside folder passes, also in v0.3.0
+- Decision (lead): G31, G32, G34, G35 and the `find -L` gap deferred — owner: developer — due 2027-01-31
+- Decision (lead): the accepted limit for a session opened in a folder of several projects is withdrawn, because v0.3.0 caught it. The developer now makes the delete rule require a real project root
+- Slip: the tester wrote two scratch files into the main checkout by mistake and removed them; `git status` was clean when the lead checked
+- Not covered: a live Claude Code session, Windows, symlinks
+- Blockers: Lead: P1, needs the PM
 
 ## 2026-12-31 — v0.4.0 — review fixes merged
 - Changed: C1 to C8, D1 and D2 fixed and merged at 8f824aa (tools 7d788aa, guard 9bdfec5). `scripts/check.sh` passed after the merge. The skills are about 575 words shorter
