@@ -9,13 +9,14 @@
 LC_ALL=C
 export LC_ALL
 # guard.awk reads the JSON and leaves out words that are only data. It prints
-# who runs the command ("team" or "other"), then the command on one line.
+# who runs the command ("team" or "other"), the command on one line, and that
+# line again without the absolute paths inside the project.
 parsed=$(awk -f "$(dirname "$0")/guard.awk" 2>/dev/null) || exit 0
 [ -n "$parsed" ] || exit 0
-who=${parsed%%"
-"*}
-input=${parsed#*"
-"}
+# Not ${parsed%%..}: on a long command that takes minutes in some shells.
+{ IFS= read -r who; IFS= read -r input; IFS= read -r noproject; } <<END
+$parsed
+END
 
 has() { printf '%s' "$input" | grep -Eq -- "$1"; }
 hasi() { printf '%s' "$input" | grep -Eiq -- "$1"; }
@@ -35,13 +36,16 @@ ALT_DELETE='Delete only inside the project or a temp folder.'
 # is one only if no name stands before it (not server.close(shutdown)).
 E="([[:space:];|&)\`\"'\\\\]|\$)"
 Q="(\\\\\"|')?"
-START="(^\"|[;&|{\`!]|(^|[^A-Za-z0-9_])\\(|<<<|[[:space:]]-exec(dir)?[[:space:]]|[[:space:]]-[A-Za-z]*c[[:space:]]|(system|exec[A-Za-z]*|spawn[A-Za-z]*|[pP]open|run|call)\\(\\[?)"
+SHC="(^|[^A-Za-z0-9_.-])([a-z]*sh|su|script|flock|runuser)([[:space:]][^|;&]*)?[[:space:]]-[A-Za-z]*c[[:space:]]"
+START="(^\"|[;&|{\`!]|(^|[^A-Za-z0-9_/])\\(|<<<|[[:space:]]-exec(dir)?[[:space:]]|${SHC}|(system|exec[A-Za-z]*|spawn[A-Za-z]*|[pP]open|run|call)\\(\\[?)"
 VALUE="(\\\\\"[^\"]*\"|'[^']*'|\\\$\\([^)]*\\)|[^[:space:]\"'])*"
 WRAP="[A-Za-z_][A-Za-z0-9_]*=${VALUE}[[:space:]]+|[0-9&]*[<>]+&?[[:space:]]*[^[:space:]]+[[:space:]]+|(if|then|else|elif|while|until|do|time|exec|eval|nohup|command|builtin|env|xargs|nice|g?timeout|setsid|stdbuf|caffeinate|sudo|doas)[[:space:]]+((-[^[:space:]]*|[0-9]+[smh]?)[[:space:]]+)*|ssh[[:space:]][^|;&]*[[:space:]]"
 CMD="${START}[[:space:]]*${Q}[[:space:]]*(${WRAP})*${Q}[[:space:]]*(/[^[:space:]\"']*/)?"
 # Tools that shut down something else, or run a command there.
 REMOTE="${W}(adb|systemctl|redis-cli|(docker|podman|kubectl)[[:space:]]([^|;&]*[[:space:]])?exec)[[:space:]]([^|;&]*[[:space:]])?${Q}"
 RM="(/(usr/)?bin/)?rm"
+# A pattern such as awk '/(reboot|halt)/' is not a list of commands.
+nopattern=$(printf '%s' "$input" | sed -E "s#(\\\\\"|')/[^/[:space:];&\"']*[(|][^/[:space:];&\"']*/#\\1/#g") || nopattern=$input
 
 # `pnpm exec`, `npm run`, `npm test` and similar run another tool, so a later -g
 # is that tool's own flag (Playwright: filter tests by name), not a global
@@ -75,10 +79,11 @@ plain_restore() {
 }
 
 # Recursive delete of an absolute, home or parent path. Temp paths are
-# removed first, so they never excuse another target in the same command.
-notmp=$input
+# removed first, so they never excuse another target in the same command. The
+# same goes for paths in the project: they read "project-file" in $noproject.
+notmp=$noproject
 if ! has "(/tmp|/var/folders)/[^[:space:]\"]*\\.\\."; then
-  notmp=$(printf '%s' "$input" | sed -E 's#(\\")?(/private)?(/tmp|/var/folders)/[^[:space:]"\\]+##g') || notmp=$input
+  notmp=$(printf '%s' "$noproject" | sed -E 's#(\\")?(/private)?(/tmp|/var/folders)/[^[:space:]"\\]+##g') || notmp=$noproject
 fi
 if has "${W}${RM}[[:space:]]+(-[^[:space:]]+[[:space:]]+)*(-[A-Za-z]*[rR][A-Za-z]*|--recursive)" \
   && printf '%s' "$notmp" | grep -Eq -- "${W}${RM}[[:space:]][^|;&]*[[:space:]](\\\\\"|')?(/|~|\\\$\\{?HOME|\\.\\.(/|${E}))"; then
@@ -92,7 +97,8 @@ elif hasgit "${W}git[[:space:]]+stash[[:space:]]+(drop|clear)" \
   || hasgit "${W}git[[:space:]]+restore[^|;&]*[[:space:]](--worktree|-W)" || plain_restore; then
   reason="discards uncommitted work"
   safe="$ALT_TREE"
-elif printf '%s' "$notmp" | grep -Eq -- "${W}find[[:space:]]+(\\\\\"|')?(/|~|\\\$\\{?HOME|\\.\\.(/|${E}))([^|;&]*[[:space:]])?(-delete|-exec(dir)?[[:space:]]+${RM}[[:space:]])"; then
+elif printf '%s' "$notmp" | grep -Eq -- "${W}find[[:space:]]+(project-file([[:space:]]+[^-|;&[:space:]][^|;&[:space:]]*)*[[:space:]]+)?(\\\\\"|')?(/|~|\\\$\\{?HOME|\\.\\.(/|${E}))([^|;&]*[[:space:]])?(-delete|-exec(dir)?[[:space:]]+${RM}[[:space:]])" \
+  || printf '%s' "$notmp" | grep -Eq -- "${W}find[[:space:]]+project-file[[:space:]][^|;&]*-exec(dir)?[[:space:]]+${RM}[[:space:]]([^|;&]*[[:space:]])?(\\\\\"|')?(/|~|\\\$\\{?HOME|\\.\\.(/|${E}))"; then
   reason="deletes files outside the project"
   safe="$ALT_DELETE"
 elif hasgit "${W}git[[:space:]]+clean[[:space:]]([^|;&]*[[:space:]])?(-[A-Za-z]*f|--force)"; then
@@ -118,7 +124,8 @@ elif hasi "(psql|mysql|mariadb|sqlite3|duckdb|sqlcmd|mongosh)[^|;&]*(drop|trunca
 elif has "${W}(/[^[:space:]\"']*/)?(sudo|doas)[[:space:]]"; then
   reason="runs a command as administrator (sudo or doas)"
 elif has "(curl|wget)[^|]*\\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da)?sh([^A-Za-z]|$)" \
-  || has "(^|[^A-Za-z0-9_.-])((ba|z|da|k)?sh[[:space:]]([^|;&]*[[:space:]])?-[A-Za-z]*c|eval)[[:space:]][^|;&]*(\\\$\\(|\`)[[:space:]]*(curl|wget)" \
+  || has "(((${SHC}|(^|[^A-Za-z0-9_.-])eval[[:space:]])[[:space:]]*${Q}(.*[;&|({])?[[:space:]]*(${WRAP})*${Q})|(^|[^A-Za-z0-9_.-])eval[[:space:]][^|;&]*)(\\\$\\(|\`)[[:space:]]*(curl|wget)" \
+  || has "${SHC}.*(\\\$\\(|\`)[[:space:]]*(curl|wget).*[^A-Za-z0-9_-]eval[[:space:]]" \
   || has "(^|[^A-Za-z0-9_-])((ba|z|da|k)?sh|source|\\.)[[:space:]]([^|;&]*[[:space:]])?<\\([[:space:]]*(curl|wget)"; then
   reason="pipes a download into a shell"
 elif has "${W}brew[[:space:]]+(install|uninstall|reinstall|upgrade|tap)" \
@@ -138,10 +145,10 @@ elif has "${W}(pip3?|python3?[[:space:]]+-m[[:space:]]+pip)[[:space:]]+install" 
 elif has ">>?[[:space:]]*(\\\\\")?(~|\\\$\\{?HOME\\}?)/\\.(zshrc|bashrc|bash_profile|profile|zprofile|claude/)" \
   || has "${W}defaults[[:space:]]+write" || has "${W}(chsh|launchctl)[[:space:]]"; then
   reason="changes shell, system or Claude Code settings"
-elif has "${W}mkfs([[:space:]]|$)" || has "(${CMD}|${REMOTE})(shutdown|reboot)${E}" \
+elif has "${W}mkfs([[:space:]]|$)" || printf '%s' "$nopattern" | grep -Eq -- "(${CMD}|${REMOTE})(shutdown|reboot)${E}" \
   || has "${W}(shutdown|reboot)${E}.*\\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da|k)?sh${E}" || has "diskutil[[:space:]]+(erase|partition)" || has "${W}dd[[:space:]]+if="; then
   reason="can damage disks or stop this machine"
-elif has "${W}(chmod|chown)[[:space:]]+-R[[:space:]][^|;&]*[[:space:]](\\\\\"|')?(/|~|\\\$\\{?HOME)"; then
+elif printf '%s' "$noproject" | grep -Eq -- "${W}(chmod|chown)[[:space:]]+-R[[:space:]][^|;&]*[[:space:]](\\\\\"|')?(/|~|\\\$\\{?HOME)"; then
   reason="changes permissions recursively outside the project"
 fi
 
