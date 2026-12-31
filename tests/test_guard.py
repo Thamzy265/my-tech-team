@@ -499,6 +499,23 @@ FORMS_FLAG = [
     "echo $(cat <<'EOF'\n'('\na)\nsudo ls\nEOF\n)",
     "echo $(cat <<'EOF'\n# (\na)\nsudo ls\nEOF\n)",
     "echo $(cat <<'EOF'\n\\(\na)\nsudo ls\nEOF\n)",
+    '(shutdown -h now)',
+    '$(reboot)',
+    'echo "$(reboot)"',
+    '`reboot`',
+    '"reboot"',
+    "eval 'reboot'",
+    'ssh host "reboot"',
+    "bash -lc 'reboot'",
+    'bash <<< reboot',
+    "X='a b' reboot",
+    '2>/dev/null reboot',
+    'echo a; >log reboot',
+    "adb -s x shell 'reboot'",
+    'docker compose exec web reboot',
+    "printf 'reboot\\n' | sudo sh",
+    'python3 -c "import os; os.system(\'reboot\')"',
+    'node -e "require(\'child_process\').execSync(\'reboot\')"',
 ]
 
 # Harmless forms of commands that have a risky name.
@@ -543,6 +560,11 @@ FORMS_PASS = [
     'npm test > out.log 2>&1; git commit -m "no sudo ls"',
     'npm test > /tmp/out 2>&1; tail -5 /tmp/out; git commit -m "no sudo ls"',
     'git commit -m "$(cat <<\'EOF\'\nfix(x): it isn\'t git reset --hard (ever)\nEOF\n)"',
+    "npx jest -t 'reboot flow'",
+    'node -e "process.on(\'SIGTERM\', shutdown)"',
+    'curl localhost -d "{\\"a\\": \\"reboot\\"}"',
+    'docker compose stop web',
+    'adb devices',
 ]
 
 # Text repeated up to 60 KB, to find rules whose time grows with the square.

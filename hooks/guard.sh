@@ -29,10 +29,18 @@ ALT_KILL='Save the PID when you start a process (server & echo $! > server.pid) 
 ALT_INSTALL='Use a project-local install (for Python: .venv/bin/python -m pip install), or ask once for this tool.'
 ALT_DELETE='Delete only inside the project or a temp folder.'
 
-# The end of a word, and a command position: the start of a command, also after
-# a quote (bash -c "reboot"), a keyword, an assignment or a wrapper like nohup.
+# The end of a word. Then a command position for shutdown and reboot, which are
+# also common words in code: the start of a command, after assignments, wrappers
+# or redirects, or the text given to a shell. A quote alone is not one, and "("
+# is one only if no name stands before it (not server.close(shutdown)).
 E="([[:space:];|&)\`\"'\\\\]|\$)"
-CMD="(^|[;&|({\`\"'!])[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|if|then|else|elif|while|until|do|time|exec|eval|nohup|command|env|xargs|nice|timeout|sudo|doas)[[:space:]]+((-[^[:space:]]*|[0-9]+[smh]?)[[:space:]]+)*|ssh[[:space:]][^|;&]*[[:space:]](\\\\\"|')?)*(/[^[:space:]\"']*/)?"
+Q="(\\\\\"|')?"
+START="(^\"|[;&|{\`!]|(^|[^A-Za-z0-9_])\\(|<<<|[[:space:]]-exec(dir)?[[:space:]]|[[:space:]]-[A-Za-z]*c[[:space:]]|(system|exec[A-Za-z]*|spawn[A-Za-z]*|[pP]open|run|call)\\(\\[?)"
+VALUE="(\\\\\"[^\"]*\"|'[^']*'|\\\$\\([^)]*\\)|[^[:space:]\"'])*"
+WRAP="[A-Za-z_][A-Za-z0-9_]*=${VALUE}[[:space:]]+|[0-9&]*[<>]+&?[[:space:]]*[^[:space:]]+[[:space:]]+|(if|then|else|elif|while|until|do|time|exec|eval|nohup|command|builtin|env|xargs|nice|g?timeout|setsid|stdbuf|caffeinate|sudo|doas)[[:space:]]+((-[^[:space:]]*|[0-9]+[smh]?)[[:space:]]+)*|ssh[[:space:]][^|;&]*[[:space:]]"
+CMD="${START}[[:space:]]*${Q}[[:space:]]*(${WRAP})*${Q}[[:space:]]*(/[^[:space:]\"']*/)?"
+# Tools that shut down something else, or run a command there.
+REMOTE="${W}(adb|systemctl|redis-cli|(docker|podman|kubectl)[[:space:]]([^|;&]*[[:space:]])?exec)[[:space:]]([^|;&]*[[:space:]])?${Q}"
 RM="(/(usr/)?bin/)?rm"
 
 # `pnpm exec`, `npm run`, `npm test` and similar run another tool, so a later -g
@@ -130,7 +138,8 @@ elif has "${W}(pip3?|python3?[[:space:]]+-m[[:space:]]+pip)[[:space:]]+install" 
 elif has ">>?[[:space:]]*(\\\\\")?(~|\\\$\\{?HOME\\}?)/\\.(zshrc|bashrc|bash_profile|profile|zprofile|claude/)" \
   || has "${W}defaults[[:space:]]+write" || has "${W}(chsh|launchctl)[[:space:]]"; then
   reason="changes shell, system or Claude Code settings"
-elif has "${W}mkfs([[:space:]]|$)" || has "${CMD}(shutdown|reboot)${E}" || has "diskutil[[:space:]]+(erase|partition)" || has "${W}dd[[:space:]]+if="; then
+elif has "${W}mkfs([[:space:]]|$)" || has "(${CMD}|${REMOTE})(shutdown|reboot)${E}" \
+  || has "${W}(shutdown|reboot)${E}.*\\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da|k)?sh${E}" || has "diskutil[[:space:]]+(erase|partition)" || has "${W}dd[[:space:]]+if="; then
   reason="can damage disks or stop this machine"
 elif has "${W}(chmod|chown)[[:space:]]+-R[[:space:]][^|;&]*[[:space:]](\\\\\"|')?(/|~|\\\$\\{?HOME)"; then
   reason="changes permissions recursively outside the project"
