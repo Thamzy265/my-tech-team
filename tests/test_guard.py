@@ -3,6 +3,7 @@ import os
 import resource
 import shutil
 import subprocess
+import sys
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -589,7 +590,6 @@ LONG_RUNS = [
 ]
 
 TEAM = "my-tech-team:developer"
-SHELLS = ["sh"] + (["dash"] if shutil.which("dash") else [])
 
 
 def run_guard(command, description="test", agent_type=None, setting=None, shell="sh", extra_input=None):
@@ -648,12 +648,17 @@ class Guard(unittest.TestCase):
         self.each(MUST_PASS, self.assert_silent)
 
     def test_text_is_not_a_command(self):
-        for shell in SHELLS:
-            self.each(DATA_PASS, self.assert_silent, shell=shell)
+        self.each(DATA_PASS, self.assert_silent)
 
     def test_text_that_may_run_is_flagged(self):
-        for shell in SHELLS:
-            self.each(DATA_FLAG, self.assert_ask, shell=shell)
+        self.each(DATA_FLAG, self.assert_ask)
+
+    @unittest.skipUnless(shutil.which("dash"), "dash is not installed")
+    @unittest.skipIf(sys.platform == "darwin", "macOS /bin/dash itself crashes at random under load, "
+                     "also without the guard; the Ubuntu job in CI runs this test")
+    def test_dash_gives_the_same_answers(self):
+        self.each(DATA_PASS, self.assert_silent, shell="dash")
+        self.each(DATA_FLAG, self.assert_ask, shell="dash")
 
     def test_harmless_forms_do_not_cover_risky_ones(self):
         self.each(FORMS_FLAG, self.assert_ask)
