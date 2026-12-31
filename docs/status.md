@@ -3,10 +3,19 @@
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
 - Stage: build and test. Design: `docs/design/v0.4.0.md`
-- Gates: developer: skill text done, tools done, guard small fixes open (G18, G19, G21, G28) · tester: tools, behaviour and guard pass; short re-check open after the small fixes · reviewer open · QA open · PM merge waiting
+- Gates: developer: skill text done, tools done, guard done · tester: tools, behaviour and guard pass; short re-check of the last guard fixes open at 96bd11b · reviewer open · QA open · PM merge waiting
 - Failed rounds: tools 1, skill text 1, guard 1
 - Waiting for the PM: nothing until the gates pass
-- Next: merge the four small guard fixes, then the review of the whole branch
+- Next: the short guard re-check, then the review of the whole branch
+
+## 2026-12-31 — v0.4.0 guard — small fixes before review
+- Changed: G18, G19, G21 and G28 fixed and merged (96bd11b). After the merge, `scripts/check.sh` ran 219 tests and passed (9 expected failures, 1 skipped)
+- Developer evidence: of 888 before/after cases, 32 changed, all intended; 0 wrong answers under mawk, gawk and BusyBox
+- New accepted limits: a `;` inside a quoted pip requirement and `uv pip install -p .venv` are refused; `docker exec <container> ... shutdown` is flagged even when it is only an argument
+- For the reviewer: the G29 repro is skipped, not an expected failure, because its result depends on the machine's speed
+- Open findings: low 10 (G16, G17, G20, G22 to G27, G29), all deferred to 2027-01-31
+- Not covered: a live Claude Code session
+- Blockers: none
 
 ## 2026-12-31 — v0.4.0 guard — tester re-check
 - Changed: pass. G1 to G15 are fixed, checked with new variants. 16 tests added on `feat/v0.4.0-guard-tests` (6de9311); 12 of them are repros of new low findings
