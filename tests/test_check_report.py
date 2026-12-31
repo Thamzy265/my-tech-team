@@ -193,9 +193,25 @@ class FormatTest(unittest.TestCase):
                            "only medium or low")
 
     def test_pass_with_a_task_for_medium_or_low(self):
-        findings = [finding("medium", "task"), finding("low", "task")]
+        findings = [finding("medium", "task"), dict(finding("low", "task"), id="L1")]
         out = self.check(markdown(report(findings=findings)), 0)
-        self.assertEqual(len(out.strip().splitlines()), 1, out)
+        lines = [l for l in out.splitlines() if l.startswith("confirm:")]
+        self.assertEqual(len(lines), 1, out)
+        self.assertIn("C1", lines[0])
+        self.assertIn("dated line in the project's plan", lines[0])
+
+    def test_no_change_needed_findings_are_listed_for_the_lead_to_check(self):
+        findings = [dict(finding(severity, "no_change_needed"), id=name) for severity, name in
+                    (("critical", "C1"), ("high", "H1"), ("medium", "M1"), ("low", "L1"))]
+        findings.append(dict(finding("high", "fixed"), id="H2"))
+        out = self.check(markdown(report(findings=findings)), 0)
+        lines = [l for l in out.splitlines() if l.startswith("confirm:")]
+        self.assertEqual(len(lines), 3, out)
+        for line, name in zip(lines, ("C1", "H1", "M1")):
+            self.assertIn(name, line)
+            self.assertIn("reason", line)
+        self.assertNotIn("L1", out)
+        self.assertNotIn("H2", out)
 
     def test_accepted_findings_are_listed_for_the_lead_to_confirm(self):
         findings = [dict(finding(severity, "accepted"), id=name) for severity, name in
@@ -313,6 +329,25 @@ class StaleTest(unittest.TestCase):
         rc, out = self.check(self.base)
         self.assertEqual(rc, 0, out)
 
+    def test_maestro_flows_and_playwright_config_are_exempt(self):
+        for name in (".maestro/login.yaml", "app/.maestro/flows/pay.yaml", "playwright.config.ts",
+                     "web/playwright.config.mjs", "foo.spec.ts", "foo_test.go", "foo_test.dart",
+                     "test_foo.py"):
+            self.write(name, "x\n")
+        self.commit("tests")
+        rc, out = self.check(self.base)
+        self.assertEqual(rc, 0, out)
+
+    def test_test_like_names_that_are_not_code_are_production(self):
+        names = ("openapi.spec.yaml", "load_test.sql", "ab_test.yml", "api.test.json",
+                 ".maestro", "myplaywright.config.ts")
+        for name in names:
+            self.write(name, "x\n")
+        self.commit("data")
+        rc, out = self.check(self.base)
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(sorted(l.strip() for l in out.strip().splitlines()[1:]), sorted(names))
+
     def test_lookalikes_of_tests_are_production_code(self):
         names = ("latest.py", "contest.py", "testimonials/a.js", "src/testing/a.py",
                  "test_data.json", "attest_.py", "a.tests.js", "spec/a.rb", "src/tests",
@@ -358,6 +393,18 @@ class StaleTest(unittest.TestCase):
     def test_a_branch_named_like_a_commit_is_not_a_commit(self):
         self.git("branch", "deadbee1")
         rc, out = self.check("deadbee1")
+        self.assertEqual(rc, 2, out)
+
+    def test_a_report_that_is_not_a_pass_needs_no_head_or_repo(self):
+        for result in ("fail", "blocked"):
+            for repo, head in ((str(self.repo), "feat/not-yet"),
+                               (str(self.repo / "nowhere"), "HEAD")):
+                with self.subTest(result=result, repo=repo, head=head):
+                    text = markdown(report(result=result, commit=self.base))
+                    rc, out = run(text, "--repo", repo, "--head", head)
+                    self.assertEqual(rc, 1, out)
+                    self.assertIn("result is " + result, out)
+        rc, out = run(markdown('{"report": 1,'), "--repo", str(self.repo), "--head", "feat/not-yet")
         self.assertEqual(rc, 2, out)
 
     def test_unknown_head_and_option_like_head(self):

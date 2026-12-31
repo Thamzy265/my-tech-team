@@ -22,11 +22,22 @@ RESULTS = ("pass", "fail", "blocked")
 SEVERITIES = ("critical", "high", "medium", "low")
 STATUSES = ("open", "fixed", "accepted", "task", "no_change_needed")
 BLOCKING = ("critical", "high", "medium")
+# A pass with a critical, high or medium finding in one of these needs the lead's eye.
+CONFIRM = {
+    "accepted": "accepted %s finding %s needs the PM's dated decision in docs/status.md",
+    "task": "%s finding %s marked task needs a dated line in the project's plan",
+    "no_change_needed": "%s finding %s marked no_change_needed: check the reason given",
+}
 KEYS = ("report", "role", "item", "branch", "commit", "result",
         "findings", "evidence", "blockers", "questions")
 # Changes to these don't make a gate stale: docs/ at the root, test folders and test files anywhere.
-TEST_FOLDERS = ("tests", "test", "e2e", "__tests__")
-TEST_NAMES = ("test_*.py", "*_test.*", "*.test.*", "*.spec.*")
+TEST_FOLDERS = ("tests", "test", "e2e", "__tests__", ".maestro")
+TEST_NAMES = ("test_*.py", "playwright.config.*")
+# x_test, x.test and x.spec are tests only as code: openapi.spec.yaml or load_test.sql ship.
+TEST_SUFFIXES = ("_test", ".test", ".spec")
+CODE_EXTENSIONS = ("py", "js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts", "vue", "svelte",
+                   "go", "dart", "rb", "java", "kt", "swift", "rs", "php", "cs", "c", "cc",
+                   "cpp", "ex", "exs", "sh")
 FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})(.*)$")
 REPORT_KEY = re.compile(r"""\breport["']?\s*:""")
 
@@ -244,12 +255,18 @@ def resolve_head(repo, head):
     return resolve(repo, "refs/heads/" + head) or resolve(repo, head)
 
 
+def is_test_file(base):
+    stem, _, extension = base.rpartition(".")
+    return (any(fnmatch.fnmatchcase(base, pattern) for pattern in TEST_NAMES)
+            or (extension in CODE_EXTENSIONS and stem.endswith(TEST_SUFFIXES)))
+
+
 def exempt(name, ignore):
     """True if a change to this repository path leaves a gate valid."""
     parts = name.split("/")
     return ((len(parts) > 1 and parts[0] == "docs")
             or any(folder in TEST_FOLDERS for folder in parts[:-1])
-            or any(fnmatch.fnmatchcase(parts[-1], pattern) for pattern in TEST_NAMES)
+            or is_test_file(parts[-1])
             or any(name == path or (path.endswith("/") and name.startswith(path))
                    for path in ignore))
 
@@ -304,9 +321,8 @@ def read(path):
 def notes(data):
     """What the lead must still look at in a report that says pass."""
     for item in data["findings"]:
-        if item["status"] == "accepted" and item["severity"] in BLOCKING:
-            yield ("confirm: accepted %s finding %s needs the PM's dated decision in docs/status.md"
-                   % (item["severity"], show(item["id"])))
+        if item["severity"] in BLOCKING and item["status"] in CONFIRM:
+            yield "confirm: " + CONFIRM[item["status"]] % (item["severity"], show(item["id"]))
     for item in data["blockers"]:
         yield ("blocker on a pass: %s (who: %s; need: %s)"
                % (show(item["what"]), show(item["who"]), show(item["need"])))
@@ -317,17 +333,17 @@ def run(args):
     validate(data)
     if args.role and data["role"] != args.role:
         raise Invalid("role: expected a %s report, got %s" % (args.role, data["role"]))
-    if data["result"] == "pass":
-        for line in notes(data):
-            print(line)
-    reasons = []
     if data["result"] != "pass":
-        reasons.append("not passed: result is " + data["result"])
-    if args.repo is not None:
-        reasons += stale_reasons(data["commit"], args.repo, args.head, args.ignore)
-    if reasons:
-        print("\n".join(reasons))
+        # No gate to tie to a commit, and the branch may not exist yet.
+        print("not passed: result is " + data["result"])
         return 1
+    for line in notes(data):
+        print(line)
+    if args.repo is not None:
+        reasons = stale_reasons(data["commit"], args.repo, args.head, args.ignore)
+        if reasons:
+            print("\n".join(reasons))
+            return 1
     print("pass: %s %s" % (data["role"], data["commit"] or "(no commit)"))
     return 0
 

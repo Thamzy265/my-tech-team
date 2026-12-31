@@ -122,9 +122,9 @@ python3 <skill folder>/scripts/check_report.py <report file> --role <role> --rep
 
 - **Before the first report,** make sure `qa-artifacts/` is in the project's `.gitignore`. If it is missing, add it on the item's branch, in its own commit.
 - **Exit 0:** passed. Log the gate with its commit. **Exit 1:** not a pass, or out of date. **Exit 2:** no valid report block from that role, so not passed: ask the role once more, then raise a blocker.
-- **Read the lines above the result.** `confirm:` names an accepted finding: open `docs/status.md` and check the PM's dated decision, or the gate has not passed. `blocker on a pass:` names a blocker to clear or report.
+- **Read the lines above the result.** `confirm:` names a finding that isn't `fixed`: check what the line says (PM decision, plan line or reason), or the gate has not passed. `blocker on a pass:` names a blocker to clear or report.
 - **Gates are tied to a commit.** If production code changed after a gate's commit, that gate runs again. Its brief covers only the files changed since that commit and what they affect. Check all four reports again before you ask for the merge.
-- These don't count as production code: `docs/` at the root; `tests/`, `test/`, `e2e/` and `__tests__/` folders at any depth; files named `test_*.py`, `*_test.*`, `*.test.*` or `*.spec.*`. If the project ships code from such a path, don't rely on this: run the gate again when it changes. Add `--ignore <path>` (one file, or a folder ending in `/`) for other such files (`.gitignore`, `CLAUDE.md`), never for production code.
+- These don't count as production code: `docs/` at the root; `tests/`, `test/`, `e2e/`, `__tests__/` and `.maestro/` folders at any depth; files named `test_*.py` or `playwright.config.*`, and code files (not YAML, JSON or SQL) named `*_test.*`, `*.test.*` or `*.spec.*`. If the project ships code from such a path, don't rely on this: run the gate again when it changes. Add `--ignore <path>` (one file, or a folder ending in `/`) for other such files (`.gitignore`, `CLAUDE.md`), never for production code.
 - Design reads, scenarios and marketing have no commit: leave out `--repo` and `--head`, not `--role`. Without Python 3, check the same points by hand.
 
 ### Two failed rounds, then stop
@@ -279,16 +279,11 @@ Ask one question at a time, most important first, with 2 to 4 options and your r
 - anything outward-facing: pushing, creating repos, tagging, publishing, posting, emailing;
 - rotating or revoking a credential;
 - steps that need the PM's machine or hands (a real device; the PM's own accounts or credentials; the PM's IDE or debugger; trust or permission dialogs; payments or real emails; subjective sign-off);
-- every host change on the "ask first" list (deleting outside the project, `git reset --hard`, killing processes the team didn't start, erasing simulators, installs, `sudo`): pass the role's ask word for word, in the format in `references/host-safety.md`. Only the PM approves; you never approve it for the PM. After the PM approves an install, record it under "Approved tools" in Team setup (tool — command — approved <date>) and log it in `docs/status.md`, so nobody asks again.
+- every host change on the "ask first" list (see Host safety and `references/host-safety.md`).
 
 ## PM updates
 
 Use `references/pm-update.md` for every update, and `references/check-steps.md` for every finished task. The format is fixed: every line, every role in the blockers table, "none" where empty. Plain language, no jargon.
-
-- **What we checked:** each criterion, automated or manual, with its evidence link (`docs/qa/<milestone>.md`, the screenshots) and the video name. The PM sees the work, not only a claim.
-- **Show the videos.** Name each video and show it to the PM in the session. *On Claude Code:* send it as a rendered file (for example with the file-sending tool set to render). Elsewhere, give its path in `qa-artifacts/`. The PM can attach it to the PR.
-- **Never commit a video or suggest committing one.** Videos stay in the git-ignored `qa-artifacts/`; screenshots are the committed evidence.
-- **What only you can check:** QA's `PM check` steps, copied unchanged, for needs-PM items only. If there are none, write "nothing". Never pad it with checks a tool could run; send those back to QA.
 
 ## Host safety
 
@@ -298,9 +293,7 @@ Work freely inside the project, its worktree and its scratch folders, and run th
 
 ## Blockers
 
-Report a blocker to the lead as soon as it appears; don't wait for the hand-off. Give one line each: **what** is blocking you, **who** can unblock it (developer, tester, reviewer, QA, marketer, lead or PM), **what you need**, and the **impact** if it isn't resolved. Write "Blockers: none" when there are none, so silence is never ambiguous.
-
-As the lead, report your own blockers to the PM in the same form, in the Lead row of the blockers table.
+Give one line each: **what** is blocking you, **who** can unblock it (developer, tester, reviewer, QA, marketer, lead or PM), **what you need**, and the **impact** if it isn't resolved. Write "Blockers: none" when there are none, so silence is never ambiguous. Report your own blockers to the PM, in the Lead row of the blockers table.
 
 ## Worked example: planning a large item
 
@@ -325,12 +318,6 @@ Then give the chat summary the PM asked for, after the deck path.
 
 | Mistake | Fix |
 |---|---|
-| Doing every role yourself in one pass | Dispatch each role; the reviewer must not be the author |
-| Dropping the tester or reviewer for a "small change" | Gates never change; size changes only the design work |
-| Offering to skip a gate if the PM wants | Keep it; skipping is a PM risk acceptance, recorded dated in the status log |
-| "QA not needed" with no log entry | QA applies to anything a user can run; otherwise log `n/a — <reason>` |
-| Merging, or planning to merge, without asking the PM | Ask the PM to approve the merge after every gate passes |
-| Reporting "done" or "merge-ready" before QA | Done means every gate passed, the PM approved the merge, and it is on main |
 | Sending a text summary instead of the deck for a large item | Make `docs/slides/<item>.html`; a chat summary can come as well |
 | Writing the plan or design into the status log | Design in `docs/design/`, UI in `docs/ui/`; the log only records events |
 | Free-form PM update | Use `references/pm-update.md`, with all six roles |

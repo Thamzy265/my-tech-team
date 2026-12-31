@@ -106,6 +106,8 @@ When a role still needs the command, the lead asks you. If you say yes, the lead
 
 If your application can answer permission requests, set the environment variable `MY_TECH_TEAM_GUARD` to `ask` before you start Claude Code. The hook then asks for role agents too.
 
+A session that you start with `claude --agent my-tech-team:<role>` counts as a role agent. In it, the hook refuses the command and does not ask you. `MY_TECH_TEAM_GUARD=ask` changes that.
+
 The hook never allows a command by itself. In a session that cannot ask you (for example `claude -p` or CI), a command that needs your answer does not run.
 
 The hook looks for these commands:
