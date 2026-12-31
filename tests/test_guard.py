@@ -516,6 +516,13 @@ FORMS_FLAG = [
     "printf 'reboot\\n' | sudo sh",
     'python3 -c "import os; os.system(\'reboot\')"',
     'node -e "require(\'child_process\').execSync(\'reboot\')"',
+    '.venv/bin/python -m pip install x "a & b" --user',
+    '.venv/bin/python -m pip install \'"\'";" --user',
+    'export PIP_USER=1; .venv/bin/python -m pip install x',
+    'UV_SYSTEM_PYTHON=1 uv pip install x',
+    'x=$(npm root -g); rm -rf "$x/typescript"',
+    'cd "$(npm root -g)" && rm -rf typescript',
+    'find "$(npm prefix -g)" -delete',
 ]
 
 # Harmless forms of commands that have a risky name.
@@ -565,6 +572,7 @@ FORMS_PASS = [
     'curl localhost -d "{\\"a\\": \\"reboot\\"}"',
     'docker compose stop web',
     'adb devices',
+    'rm -rf dist && npm ls -g',
 ]
 
 # Text repeated up to 60 KB, to find rules whose time grows with the square.
