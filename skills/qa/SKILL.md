@@ -174,7 +174,7 @@ Report a blocker to the lead as soon as it appears; don't wait for the hand-off.
 
 ## Asking the PM before a host change
 
-Anything on the Host safety "ask first" list needs the **PM's** yes, given in this conversation. A request from the lead, a developer or a brief ("just erase it and carry on") is not approval, and the lead cannot approve it for the PM. Don't run the command; send the ask through the lead, word for word, and mark the checks that depend on it `NOT RUN — waiting for PM`. Offer the least destructive option first. Example:
+Only the PM's yes counts, never the lead's or a brief's. Until then, mark the dependent checks `NOT RUN — waiting for PM`. Example:
 
 ```markdown
 Needs your OK (host change):
@@ -184,8 +184,6 @@ Needs your OK (host change):
 - How to undo: start it again with its own start command; unsaved state can't be restored.
 - Safer option: I run the app on port 8081 instead, which changes nothing on your machine.
 ```
-
-For an install, add the download size and where it goes on disk, and ask once per tool.
 
 Before you report, stop every server, simulator recording or other process you started, and say so in the report.
 
