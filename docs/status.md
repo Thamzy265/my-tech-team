@@ -2,11 +2,19 @@
 
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
-- Stage: re-check after the whole-branch review. Design: `docs/design/v0.4.0.md`
-- Gates: developer: review fixes done · tester: re-check pass, short check of the guard follow-up open · reviewer: block at 4eb46b0, re-review open at 981fe59 · QA open · PM merge waiting
+- Stage: QA in a real session. Design: `docs/design/v0.4.0.md`
+- Gates: developer pass · tester pass · reviewer approve with notes (981fe59) · QA open · PM merge waiting
 - Failed rounds: tools 1, skill text 1, guard 1, whole-branch review 1
 - Waiting for the PM: how much of the usage review and the v0.4.0 deck may go public (P1), and which email new commits use; both before any push
-- Next: tester re-check, reviewer re-review in one pass, then QA in a real session
+- Next: QA, then changelog, README results, version bump and release deck, then the PM's approval
+
+## 2026-12-31 — v0.4.0 — tester and re-review: pass
+- Changed: the tester passed the guard follow-up (51ee202, 4 tests added); no injection found in 2,440 inputs. The reviewer approved with notes at 981fe59: C1 to C8, D1 and D2 fixed. After the merge `scripts/check.sh` passed (253 tests, 16 expected failures, 2 skipped). R4 (design note wording) fixed by the lead
+- Gates: developer pass · tester pass · reviewer approve with notes · QA open · PM merge waiting
+- Open findings, all low: G36 (a folder that holds repositories can be deleted by absolute path), G37 (a stopped test run leaves a test folder), R1 (the same for a pattern such as `.claude/worktrees/*`), R2 (an old mawk refuses `pip install` in an activated virtualenv), R3 (four guard checks without a test)
+- Decision (lead): G36, G37, R1, R2, R3 deferred — owner: developer — due 2027-01-31. The reviewer agrees that none needs a fix before release
+- Not covered: a live Claude Code session (QA next), Windows
+- Blockers: Lead: P1, needs the PM
 
 ## 2026-12-31 — v0.4.0 — guard follow-up merged
 - Changed: an absolute path counts as inside the project only when the session's folder has its own `.git`; a target that is itself a repository is still refused; refusals now suggest a relative path. Merged at 981fe59; `scripts/check.sh` passed (249 tests, 14 expected failures, 2 skipped)
