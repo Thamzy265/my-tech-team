@@ -629,6 +629,79 @@ WORDS_FLAG = [
     "echo y|reboot",
     "'/sbin/reboot'",
     "bash -c '/usr/sbin/shutdown now'",
+    "bash -c '/x|/sbin/reboot'",
+]
+
+# Absolute paths below the hook's cwd (C1). The guard runs with HOME=/Users/me.
+PROJECT = "/Users/me/proj"
+IN_PROJECT_PASS = [
+    f"rm -rf {PROJECT}/dist",
+    f"rm -rf {PROJECT}/dist/ {PROJECT}/a.b/c-d /tmp/x",
+    f"rm -rf {PROJECT}/dist/*",
+    f'rm -rf "{PROJECT}/my app/dist" && ls',
+    f"rm -rf '{PROJECT}/dist'",
+    f"cd api; rm -r {PROJECT}/api/build",
+    f"rm -rf {PROJECT}/.github",
+    f"find {PROJECT}/dist -name '*.map' -delete",
+    f"find {PROJECT}/dist -type d -exec rm -rf {{}} +",
+    f"chmod -R u+w {PROJECT}/dist",
+    f"chown -R me:staff {PROJECT}/dist",
+]
+IN_PROJECT_FLAG = [
+    f"rm -rf {PROJECT}",
+    f"rm -rf {PROJECT}/",
+    f"rm -rf {PROJECT}//",
+    f"rm -rf {PROJECT}/.",
+    f"rm -rf {PROJECT}/*",
+    f'rm -rf "{PROJECT}"/*',
+    f'rm -rf "{PROJECT}/"*',
+    f"rm -rf {PROJECT}/.*",
+    f"rm -rf {PROJECT}/.git",
+    f"rm -rf {PROJECT}/.git/",
+    f"rm -rf {PROJECT}/.GIT",
+    f"rm -rf {PROJECT}/.gi*",
+    f"rm -rf {PROJECT}/./.git",
+    f"rm -rf {PROJECT}//.git",
+    f"rm -rf {PROJECT}/.git/hooks",
+    f"rm -rf {PROJECT}/sub/.git",
+    f'rm -rf {PROJECT}/".git"',
+    f"rm -rf {PROJECT}/{{dist,.git}}",
+    f"rm -rf {PROJECT}/$X",
+    f'rm -rf "{PROJECT}/$X"',
+    f"rm -rf {PROJECT}/\\.git",
+    f"rm -rf {PROJECT}-old",
+    f"rm -rf {PROJECT}-old/dist",
+    f"rm -rf /backup{PROJECT}/dist",
+    f"rm -rf {PROJECT}/../other",
+    f"rm -rf {PROJECT}/dist/..",
+    f'rm -rf "{PROJECT}/dist"/../..',
+    f"rm -rf {PROJECT}/dist/.*",
+    f"rm -rf {PROJECT}/dist /Users/me/other",
+    f"rm -rf {PROJECT}/dist ~/other",
+    f"rm -rf {PROJECT}/dist\nrm -rf /Users/me/other",
+    f"rm -rf {PROJECT}/my app /Users/me/x",
+    f"sudo rm -rf {PROJECT}/dist",
+    f"{PROJECT}/bin/sudo ls",
+    f"find {PROJECT} -delete",
+    f"find {PROJECT}/dist /Users/me/other -delete",
+    f"find {PROJECT}/dist ./x /Users/me/other -name x -delete",
+    f"find {PROJECT}/dist -exec rm -rf /Users/me/other \\;",
+    f"find {PROJECT}/dist -exec rm /Users/me/other/f \\;",
+    f"find {PROJECT}/dist -name x -exec rm -f '/Users/me/other/f' \\;",
+    f"rm -rf {PROJECT}/dist \\/Users/me/other",
+    f'rm -rf {PROJECT}/dist ""/Users/me/other',
+    f"rm -rf {PROJECT}/dist '/'Users/me/other",
+    f'rm -rf "x "{PROJECT}/dist /etc "y"',
+    f"""rm -rf "'" "{PROJECT}/a /etc" /etc""",
+    f"""x=$(rm -rf "$(echo "  "{PROJECT}/x /etc " ")")""",
+    f"rm -rf 'a' # it's\nrm -rf 'b '{PROJECT}/x /etc ' '",
+    f"eval rm -rf '{PROJECT}/x /etc'",
+    f"sh -c 'rm -rf {PROJECT}/x /etc'",
+    f"ssh host rm -rf {PROJECT}/dist",
+    f"docker exec web rm -rf {PROJECT}/dist",
+    f"chmod -R 777 {PROJECT}",
+    f"chmod -R 777 {PROJECT}/dist /etc",
+    f"chown -R me {PROJECT}/.git",
 ]
 
 TEAM = "my-tech-team:developer"
@@ -678,7 +751,7 @@ def filled_in(command):
     return re.sub(r"<[^<>]+>", "x", command)
 
 
-def run_guard(command, description="test", agent_type=None, setting=None, shell="sh", extra_input=None):
+def run_guard(command, description="test", agent_type=None, setting=None, shell="sh", extra_input=None, cwd=None):
     data = {
         "hook_event_name": "PreToolUse",
         "tool_name": "Bash",
@@ -687,11 +760,15 @@ def run_guard(command, description="test", agent_type=None, setting=None, shell=
     if agent_type is not None:
         data["agent_id"] = "a1"
         data["agent_type"] = agent_type
+    if cwd is not None:
+        data["cwd"] = cwd
     return run_raw(json.dumps(data, ensure_ascii=False), setting, shell)
 
 
-def run_raw(payload, setting=None, shell="sh"):
-    env = {k: v for k, v in os.environ.items() if k != "MY_TECH_TEAM_GUARD"}
+def run_raw(payload, setting=None, shell="sh", home="/Users/me"):
+    env = {k: v for k, v in os.environ.items() if k not in ("MY_TECH_TEAM_GUARD", "HOME")}
+    if home is not None:
+        env["HOME"] = home
     if setting is not None:
         env["MY_TECH_TEAM_GUARD"] = setting
     return subprocess.run([shell, str(GUARD)], input=payload, capture_output=True, text=True, timeout=30, env=env)
@@ -769,6 +846,46 @@ class Guard(unittest.TestCase):
 
     def test_other_processes_are_flagged(self):
         self.each(OWN_FLAG, self.assert_ask)
+
+    def test_delete_below_the_project_by_absolute_path_passes(self):
+        self.each(IN_PROJECT_PASS, self.assert_silent, cwd=PROJECT, agent_type=TEAM)
+        self.each(IN_PROJECT_PASS[:3], self.assert_silent, cwd=PROJECT + "/")
+
+    def test_delete_outside_or_of_the_project_is_flagged(self):
+        self.each(IN_PROJECT_FLAG, self.assert_ask, cwd=PROJECT)
+
+    def test_unusable_cwd_excuses_nothing(self):
+        for cwd in (None, "", "/", "proj", "./proj", "~/proj", "/Users", "/Users/", "/Users/me", "/Users/me/", "/users/ME",
+                    "/Users/me/.", "/Users/me/proj/..", "/Users/me/x/../proj", "/Users//me", "/Users/other", "/etc",
+                    "/etc/nginx", "/usr/local", "/opt/app", "/Users/me/Library/x", "/Users/me/.ssh", "/Users/me/proj/.git",
+                    "/Users/me/caf\u00e9?", 5, ["/Users/me/proj"], {"cwd": "/Users/me/proj"}):
+            target = cwd.rstrip("/") if isinstance(cwd, str) else "/Users/me/proj"
+            with self.subTest(cwd=cwd):
+                self.assert_ask(run_guard(f"rm -rf {target if target[:1] == '/' else '/Users/me/' + target}/dist", cwd=cwd))
+        for home in (None, "", "relative"):
+            with self.subTest(home=home):
+                self.assert_ask(run_raw(json.dumps({"cwd": PROJECT, "tool_input": {"command": f"rm -rf {PROJECT}/dist"}}), home=home))
+
+    def test_cwd_is_taken_from_the_hook_input_only(self):
+        fake = '"cwd":"/Users/me/other"'
+        for cmd in (f"rm -rf /Users/me/other/x # {fake}", f"rm -rf /Users/me/other/x '\"}},{fake},{{'",
+                    f"cwd=/Users/me/other; rm -rf /Users/me/other/x"):
+            with self.subTest(cmd=cmd):
+                self.assert_ask(run_guard(cmd, cwd=PROJECT))
+                self.assert_ask(run_guard(cmd))
+        self.assert_ask(run_guard("rm -rf /Users/me/other/x", fake, extra_input={"cwd": "/Users/me/other"}))
+
+    def test_cwd_with_unusual_characters(self):
+        for cwd in ("/Users/me/my proj", "/Users/me/p.r+o[j](1)", "/Users/me/a&b;c", "/Users/me/caf\u00e9"):
+            with self.subTest(cwd=cwd):
+                self.assert_silent(run_guard(f'rm -rf "{cwd}/dist"', cwd=cwd))
+                self.assert_silent(run_guard(f"rm -rf '{cwd}/dist'", cwd=cwd))
+                self.assert_ask(run_guard(f"rm -rf '{cwd}'", cwd=cwd))
+        self.assert_ask(run_guard("rm -rf /Users/me/my proj/dist", cwd="/Users/me/my proj"))
+        self.assert_ask(run_guard("rm -rf /Users/me/pXr/dist", cwd="/Users/me/p.r"))
+        self.assert_ask(run_guard('rm -rf "/Users/me/$X/dist"', cwd="/Users/me/$X"))
+        self.assert_ask(run_guard("rm -rf '/Users/me/it's/dist'", cwd="/Users/me/it's"))
+        self.assert_ask(run_guard('rm -rf "/Users/me/a"b/dist"', cwd='/Users/me/a"b'))
 
     def test_team_agents_are_refused(self):
         self.each(MUST_ASK, self.assert_deny, agent_type=TEAM)

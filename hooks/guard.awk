@@ -1,9 +1,11 @@
 # my-tech-team guard, step 1 (called by guard.sh; POSIX awk, run with LC_ALL=C).
 #
-# Reads the hook's JSON and prints two lines:
+# Reads the hook's JSON and prints three lines:
 #   1. "team" if a my-tech-team agent runs the command, else "other"
 #   2. the command as text for the rules in guard.sh, without the words that
 #      are only data (heredoc bodies, quoted text for echo, rg, git commit ...)
+#   3. the same without absolute paths inside the project, for the rules about
+#      deleting outside it
 # Prints nothing if the input is broken or no rule could match.
 #
 # Safety rule: text is hidden only when this parser is sure it is data. For
@@ -15,12 +17,14 @@
 
 END {
   if (!read_json(buf) || cmd == "") exit
+  project = project_folder(cwd, ENVIRON["HOME"])
   if (!may_match(both_forms(cmd))) exit
   parse(joined_lines())
   text = bailed ? both_forms(cmd) : visible()
   if (!may_match(text)) exit
   print (agent ~ /^my-tech-team:/ ? "team" : "other")
   print "\"" encode(text) "\""
+  print "\"" encode(bailed ? text : project_paths(text)) "\""
 }
 
 # Joins many pieces. A plain "s = s piece" copies s each time, which takes
@@ -40,8 +44,8 @@ function joined_text(    s) {
 
 # ---------------------------------------------------------------- JSON
 
-# Finds the top-level agent_type and tool_input.command by structure, so text
-# inside a command can never pass for either. Returns 0 on broken JSON.
+# Finds the top-level agent_type and cwd and tool_input.command by structure, so
+# text inside a command can never pass for one of them. Returns 0 on broken JSON.
 function read_json(s,    n, part, i, instr, str, depth, closed, ch, j, out, waiting) {
   n = split(s, part, "\"")
   depth = 0; closed = 0; instr = 0; waiting = 0
@@ -57,6 +61,7 @@ function read_json(s,    n, part, i, instr, str, depth, closed, ch, j, out, wait
       waiting = 0
       if (kind[depth] == "{" && out ~ /^[ \t\r\n]*:/) key[depth] = unescape(str)
       else if (depth == 1 && key[1] == "agent_type") agent = unescape(str)
+      else if (depth == 1 && key[1] == "cwd") cwd = unescape(str)
       else if (depth == 2 && kind[2] == "{" && key[1] == "tool_input" && key[2] == "command") cmd = unescape(str)
     }
     gsub(/[^][{}]/, "", out)
@@ -826,4 +831,72 @@ function playwright_lists(s,    full, n, pre, rest, m) {
     add(substr(rest, 1, 10)); s = substr(rest, 11)
   }
   return joined_text() s
+}
+
+# ---------------------------------------------------------------- the project
+
+# The hook's cwd, if it can only be a project folder, else "": not a system
+# folder, a home folder or a parent of one, a whole disk, or an odd path.
+function project_folder(dir, home,    low, parts) {
+  sub(/\/$/, "", dir); sub(/\/$/, "", home)
+  if (dir !~ /^\/[^\/]/ || home !~ /^\/[^\/]/) return ""
+  if (dir ~ /["'`\\$*?\001-\037\177]|\/\// || dir ~ /\/\.\.?(\/|$)/) return ""
+  low = tolower(dir); home = tolower(home)
+  if (index(home "/", low "/") == 1 || (low "/") ~ /\/\.git\//) return ""
+  if (index(low, home "/") == 1) return substr(low, length(home) + 2) ~ /^(\.|library(\/|$))/ ? "" : dir
+  if (low ~ /^(\/private)?\/(tmp|var\/folders)\//) return dir
+  if (low ~ /^\/(bin|sbin|usr|etc|var|opt|lib[0-9a-z]*|boot|dev|proc|sys|run|root|private|system|library|applications|cores|nix|snap)(\/|$)/) return ""
+  parts = count(low, "/")
+  if (low ~ /^\/(users|home|volumes|mnt|media)\//) parts--
+  return parts >= 2 ? dir : ""
+}
+
+# Turns every absolute path below the project into "project-file". Only a whole
+# word counts, plain or in one pair of quotes. When unsure, s stays as it is.
+function project_paths(s,    full, w, q, p, i, reread) {
+  if (project == "" || !index(s, project "/") || length(s) > 10000) return s
+  if (s !~ /(^|[^A-Za-z0-9_.-])(rm|find|chmod|chown)[ \t]/ || s ~ /<<|\$["']/) return s
+  # The path may mean another machine or another root folder here.
+  if (s ~ /(^|[^A-Za-z0-9_.-])(ssh|mosh|docker|podman|kubectl|adb|chroot|nsenter)[ \t]/) return s
+  # These read their words a second time, so a quoted space may split a path.
+  reread = s ~ /(^|[^A-Za-z0-9_.-])(eval|su|xargs|[a-z]*sh)[ \t]/
+  full = s
+  while (s != "") {
+    if (match(s, /^[ \t\n;|&()<>]+/)) { add(substr(s, 1, RLENGTH)); s = substr(s, RLENGTH + 1); continue }
+    if (substr(s, 1, 1) == "#") {
+      i = index(s, "\n"); if (!i) i = length(s) + 1
+      add(substr(s, 1, i - 1)); s = substr(s, i)
+      continue
+    }
+    w = ""
+    while (s != "" && s !~ /^[ \t\n;|&()<>]/) {
+      q = substr(s, 1, 1)
+      if (q == "\\") i = 2
+      else if (q == "\"" || q == "'") {
+        i = index(substr(s, 2), q) + 1
+        p = substr(s, 1, i)
+        if (i == 1 || (q == "\"" && p ~ /[\\`]|\$\(/)) { joined_text(); return full }
+      } else i = match(s, /["'\\ \t\n;|&()<>]/) ? RSTART - 1 : length(s)
+      w = w substr(s, 1, i); s = substr(s, i + 1)
+    }
+    if (in_project(w, reread)) { add("project-file"); continue }
+    # A path spelled \/etc or ""/etc: the rules can't see it, so excuse nothing.
+    p = w; gsub(/["'\\]/, "", p)
+    if (p ~ /^[\/~]/ && w !~ /^["']?[\/~]/) { joined_text(); return full }
+    add(w)
+  }
+  return joined_text()
+}
+
+function in_project(w, reread,    q, inside) {
+  q = substr(w, 1, 1)
+  if (q == "\"" || q == "'") {
+    w = substr(w, 2, length(w) - 2)
+    if (w ~ /["'`\\$\n]/ || (reread && w ~ /[^A-Za-z0-9_.\/@%+=:,-]/)) return 0
+  } else if (w ~ /[^A-Za-z0-9_.\/@%+=:,*?-]/) return 0
+  if (index(w, project "/") != 1) return 0
+  inside = tolower(substr(w, length(project) + 2))
+  sub(/\/$/, "", inside)
+  # Not the project itself, "/*", ".", "..", ".git" or a pattern that may mean one.
+  return inside !~ /^([*?\/]|$)|\/\/|(^|\/)\.(\.?|git|[^\/]*[*?][^\/]*)(\/|$)/
 }
