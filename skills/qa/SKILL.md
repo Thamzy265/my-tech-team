@@ -214,7 +214,7 @@ Don't add next steps such as "tick the plan box"; the lead decides what happens 
 
 - `result`: `fail` if any check fails. `pass` if everything you can run passes; needs-PM items and platforms you don't have stay listed as `NOT RUN`. `blocked` if something else stopped a check, such as a missing tool.
 - `findings`: your bugs. A failed criterion is at least medium. Accessibility: Blocker is high, Major is medium, Minor is low.
-- `commit`: 7 to 40 hex characters, the head of the branch you checked (`git rev-parse --short HEAD` there, after any commits of your own), also when you committed nothing or the result is `blocked`. `null` only for a scenarios job, or a claim check with no build.
+- `commit`: 7 to 40 hex characters, the commit you ran: `git rev-parse --short HEAD` in the checkout you ran it in, taken at the run, also when you committed nothing or the result is `blocked`. `null` only for a scenarios job, or a claim check with no build.
 
 ```json
 {
