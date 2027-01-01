@@ -2,11 +2,19 @@
 
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
-- Stage: fixing Q2, from the real QA run. Design: `docs/design/v0.4.0.md`
-- Gates: developer open (Q2) · tester and reviewer passed d9df390, re-check of the Q2 fix open · QA fail (9 of 10) · PM merge waiting
-- Failed rounds: tools 1, skill text 1, guard 1, whole-branch review 1, QA 1
+- Stage: fixing T1, from the review of the Q2 fix. Design: `docs/design/v0.4.0.md`
+- Gates: developer open (T1) · tester pass and reviewer block at 4e48d4b · QA fail (9 of 10) · PM merge waiting
+- Failed rounds: tools 1, skill text 2, guard 1, whole-branch review 1, QA 1
 - Waiting for the PM: nothing now
-- Next: Q2 fix, tester, reviewer, QA criterion 8 again, rebuild of the unpushed history, release deck, then the PM's approval
+- Next: T1 fix, tester, reviewer, QA criterion 8 again, rebuild of the unpushed history, release deck, then the PM's approval
+
+## 2027-01-01 — v0.4.0 — review of the Q2 fix: block
+- Changed: the Q2 fix (f369307, 4c48ca8) is merged at 4e48d4b. The tester passed it. The reviewer blocked it: a tester that ran no suite could say `pass` and name the branch head, and the check accepted it. N1 to N3 fixed
+- Gates: developer open · tester pass · reviewer block · QA open · PM merge waiting
+- Open findings: T1 (medium), Q2 (medium, closes with T1 and a real run), T2 (low: a later commit or uncommitted changes can be reported as tested; fixed with T1)
+- Decision (lead): second failed round on the skill text, so the rule was designed again: `commit` is the commit the evidence comes from, and `pass` needs that evidence. One last try on `fix/v0.4.0-report-evidence`
+- QA's real runs wait for the tester and the reviewer, and include a normal test job
+- Blockers: none
 
 ## 2027-01-01 — v0.4.0 — QA: criterion 8 fails with a real model
 - Changed: the tester passed d9df390 (`scripts/check.sh`: 253 tests, 16 expected failures, 2 skipped). The reviewer approved it with notes: N1 to N3 (low), changelog wording, fixed by the lead. QA ran a real tester twice. Run 1: it declined the command itself. Run 2: the guard refused, the tester carried on, and `check_report.py` rejected its report because `commit` was `null`
