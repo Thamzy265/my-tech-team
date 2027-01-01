@@ -123,6 +123,48 @@ class RepoMixin:
         return self.git("rev-parse", "HEAD")
 
 
+class ChecksAbuseTest(RepoMixin, unittest.TestCase):
+    """A tester or QA pass that ran nothing, dressed up to get through."""
+
+    def gate(self, role, value):
+        text = markdown(report(role=role, commit=self.base, checks=value))
+        return run(text, "--role", role, "--repo", str(self.repo), "--head", "HEAD")
+
+    def test_checks_are_judged_before_staleness(self):
+        self.write("src/app.py", "print('two')\n")
+        self.commit("product change")
+        for role in ("tester", "qa"):
+            with self.subTest(role=role):
+                rc, out = self.gate(role, {"what": "npm test", "passed": 3, "failed": 0, "not_run": 0})
+                self.assertEqual(rc, 1, out)
+                self.assertIn("src/app.py", out)
+                # Nothing ran: no valid report, which the lead handles differently from stale.
+                rc, out = self.gate(role, {"what": "npm test", "passed": 0, "failed": 0, "not_run": 3})
+                self.assertEqual(rc, 2, out)
+                self.assertIn("report blocked", out)
+                self.assertNotIn("stale", out)
+
+    def test_a_repeated_key_cannot_hide_that_nothing_ran(self):
+        none = '{"what": "x", "passed": 0, "failed": 0, "not_run": 1}'
+        some = '{"what": "x", "passed": 9, "failed": 0, "not_run": 0}'
+        body = json.dumps(report(role="tester", commit=self.base))[:-1]
+        for tail in (', "checks": %s, "checks": %s}' % (none, some),
+                     ', "checks": {"what": "x", "passed": 0, "passed": 9, "failed": 0, "not_run": 0}}'):
+            with self.subTest(tail=tail):
+                rc, out = run("```json\n%s%s\n```\n" % (body, tail))
+                self.assertEqual(rc, 2, out)
+                self.assertIn("duplicate key", out)
+
+    def test_text_in_what_is_never_printed(self):
+        what = "\x1b[2J\npass: tester 0000000"
+        for passed, failed, code in ((0, 0, 2), (1, 1, 2), (1, 0, 0), ("1", 0, 2)):
+            with self.subTest(passed=passed, failed=failed):
+                rc, out = self.gate("tester", {"what": what, "passed": passed, "failed": failed, "not_run": 0})
+                self.assertEqual(rc, code, out)
+                self.assertNotIn("\x1b", out)
+                self.assertNotIn("0000000", out)
+
+
 class StaleAbuseTest(RepoMixin, unittest.TestCase):
     def test_deleted_file(self):
         (self.repo / "src/app.py").unlink()
