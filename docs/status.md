@@ -3,10 +3,16 @@
 ## Current state
 - Item: v0.4.0 (large). Branch: `release/v0.4.0` (the rebuilt history of `feat/v0.4.0`), on top of `fix/less-waiting`
 - Stage: all gates passed; release preparation. Design: `docs/design/v0.4.0.md`
-- Gates: developer pass · tester pass and reviewer approve with notes at 0ac6cdc · QA pass at 3fed7ce · PM merge waiting
+- Gates: developer pass · tester pass and reviewer approve with notes at 0ac6cdc · QA pass at 3fed7ce · PM merge approved
 - Failed rounds: tools 1, skill text 3, `checks` rule 1, guard 1, whole-branch review 1, QA 2
-- Waiting for the PM: approval of push, pull request, merge, tag and release; the app plan and quotes that the push makes public
-- Next: the PM's decision on the release
+- Waiting for the PM: nothing
+- Next: pull request, merge, tag and release of v0.4.0; then v0.4.1
+
+## 2027-01-01 — v0.4.0 — release approved
+- Decision (PM, 2027-01-01): push `release/v0.4.0`, open the pull request, merge it after the GitHub checks pass, tag v0.4.0, publish the release, and close pull request 6. The app plan and the PM's quotes are published as they are. PM said: "Go ahead"
+- Gates: developer pass · tester pass · reviewer approve with notes · QA pass · PM merge approved
+- Open findings: none of Medium or higher
+- Blockers: none
 
 ## 2027-01-01 — v0.4.0 — rebuilt history: reviewer approves
 - Changed: the reviewer scanned everything a push adds and approved it with notes at b9b42e0: P1 fixed. X1 (low): two rows of the release deck said too much; fixed by the lead
