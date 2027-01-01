@@ -321,6 +321,14 @@ class ChecksTest(unittest.TestCase):
                 self.check(1, "no commit", role=role, commit=None,
                            args=("--repo", str(SCRIPT.parents[3]), "--head", "HEAD"))
 
+    def test_no_pass_may_have_a_failed_check(self):
+        cases = [(role, "9f3c2ab") for role in ("developer", "tester", "reviewer", "qa", "marketer")]
+        cases += [(role, None) for role in ("marketer", "tester", "qa")]
+        for role, commit in cases:
+            with self.subTest(role=role, commit=commit):
+                self.check(2, "report fail", role=role, commit=commit, checks=checks(failed=1))
+                self.check(0, role=role, commit=commit, checks=checks())
+
     def test_other_roles_need_no_checks(self):
         for role in ("developer", "reviewer", "marketer"):
             with self.subTest(role=role):
