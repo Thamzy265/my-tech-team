@@ -2,11 +2,18 @@
 
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
-- Stage: closing Q3 in the checker (`fix/v0.4.0-report-checks`). Design: `docs/design/v0.4.0.md`
-- Gates: developer open (Q3) · tester pass and reviewer approve with notes at 67a64e6 · QA fail (10 of 10 criteria, Q3 open) · PM merge waiting
+- Stage: QA repeats the two real runs for Q3. Design: `docs/design/v0.4.0.md`
+- Gates: developer pass · tester pass and reviewer approve with notes at f72bebd · QA open (two real runs for Q3) · PM merge waiting
 - Failed rounds: tools 1, skill text 3, `checks` rule 1, guard 1, whole-branch review 1, QA 2
 - Waiting for the PM: nothing
-- Next: Q3 fix, all gates again, rebuild of the unpushed history, release deck, then the PM's approval
+- Next: QA's real runs, rebuild of the unpushed history, release deck, then the PM's approval
+
+## 2027-01-01 — v0.4.0 — `checks` rule: tester and reviewer pass
+- Changed: V1 to V4 and T4 fixed (efa0885, e0ed388), merged at f72bebd. Tester pass (30,000 fuzzed reports, 1 test added). Reviewer approve with notes. `scripts/check.sh`: 267 tests, 16 expected failures, 2 skipped
+- Gates: developer pass · tester pass · reviewer approve with notes · QA open · PM merge waiting
+- Open findings: Q3 (medium, needs QA's real runs), W1 (low)
+- Decision (lead): W1 deferred — owner: developer — due 2027-01-31. The reviewer agrees that a dated task is enough
+- Blockers: QA: Q3 · Lead: P1, the history rebuild before any push
 
 ## 2027-01-01 — v0.4.0 — review of the `checks` rule: block
 - Changed: `checks` is merged at 2ea60da. Tester pass (3 tests added, 20,000 fuzzed reports). The reviewer blocked it: closed for the tester, still open for QA
