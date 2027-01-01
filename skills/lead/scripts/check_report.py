@@ -18,6 +18,8 @@ import sys
 MAX_BYTES = 1024 * 1024
 ROLES = ("developer", "tester", "reviewer", "qa", "marketer")
 NULL_COMMIT_ROLES = ("marketer", "tester", "qa")  # marketing, design read, scenario job
+CHECKED_ROLES = ("tester", "qa")  # a pass on a commit needs `checks`: what ran
+CHECK_COUNTS = ("passed", "failed", "not_run")
 RESULTS = ("pass", "fail", "blocked")
 SEVERITIES = ("critical", "high", "medium", "low")
 STATUSES = ("open", "fixed", "accepted", "task", "no_change_needed")
@@ -182,6 +184,14 @@ def check_evidence(item):
     return None if is_text(item) else "must be text"
 
 
+def check_checks(item):
+    # type, not isinstance: true is an int to Python, and 1.0 is not a whole number.
+    if (not isinstance(item, dict) or not is_text(item.get("what"))
+            or not all(type(item.get(k)) is int and item[k] >= 0 for k in CHECK_COUNTS)):
+        return "needs a text what and whole numbers, 0 or more, for " + ", ".join(CHECK_COUNTS)
+    return None
+
+
 LISTS = (("findings", check_finding), ("evidence", check_evidence),
          ("blockers", check_blocker), ("questions", check_question))
 
@@ -219,7 +229,16 @@ def validate(data):
             message = check(item)
             if message:
                 problems.append("%s[%d]: %s" % (key, index, message))
+    checks = data.get("checks")
+    if checks is not None and check_checks(checks):
+        problems.append("checks: " + check_checks(checks))
     if not problems and data["result"] == "pass":
+        if data["role"] in CHECKED_ROLES and data["commit"] is not None:
+            if checks is None or not checks["passed"]:
+                problems.append("checks: a %s pass on a commit needs at least 1 passed check; "
+                                "if nothing ran, report blocked" % data["role"])
+            elif checks["failed"]:
+                problems.append("checks: a pass is not allowed with a failed check; report fail")
         for item in data["findings"]:
             severity, status = item["severity"], item["status"]
             if status == "open" and severity in BLOCKING:

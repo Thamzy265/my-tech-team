@@ -135,7 +135,8 @@ class SuiteTest(unittest.TestCase):
                   "commit": "9f3c2ab", "result": "fail",
                   "findings": [{"id": "Q1", "severity": "medium", "status": "open",
                                 "summary": "Empty search returns 500"}],
-                  "evidence": ["curl output"], "blockers": [], "questions": []}
+                  "evidence": ["curl output"], "blockers": [], "questions": [],
+                  "checks": {"what": "Search criteria", "passed": 1, "failed": 1, "not_run": 0}}
         reply = "Result: fail\n\n```json\n%s\n```\n" % json.dumps(report, indent=2)
         for name, meta in graders("report-block").items():
             if meta["type"] == "regex":

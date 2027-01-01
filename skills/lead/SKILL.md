@@ -126,6 +126,7 @@ python3 <skill folder>/scripts/check_report.py <report file> --role <role> --rep
 - **Gates are tied to a commit.** If production code changed after a gate's commit, that gate runs again. Its brief covers only the files changed since that commit and what they affect. Check all four reports again before you ask for the merge.
 - These don't count as production code: `docs/` at the root; `tests/`, `test/`, `e2e/`, `__tests__/` and `.maestro/` folders at any depth; files named `test_*.py` or `playwright.config.*`, and code files (not YAML, JSON or SQL) named `*_test.*`, `*.test.*` or `*.spec.*`. If the project ships code from such a path, don't rely on this: run the gate again when it changes. Add `--ignore <path>` (one file, or a folder ending in `/`) for other such files (`.gitignore`, `CLAUDE.md`), never for production code.
 - Design reads, scenarios and marketing have no commit: leave out `--repo` and `--head`, not `--role`. Without Python 3, check the same points by hand.
+- A tester or QA `pass` on a commit needs `checks`, with at least 1 `passed` and 0 `failed`. The script can't tell whether the numbers are true: compare them with the Suite line or QA's table.
 
 ### Two failed rounds, then stop
 

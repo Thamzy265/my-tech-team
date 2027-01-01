@@ -213,6 +213,7 @@ Don't add next steps such as "tick the plan box"; the lead decides what happens 
 **End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open (every new finding), fixed, no_change_needed, task (only with a dated line in the plan) or accepted (only with the PM's dated decision in `docs/status.md`). No secrets or personal data.
 
 - `result`: `fail` if any check fails. `pass` only if you ran checks on `commit` and everything you could run passed (the two `null` cases below run no commit); needs-PM items and platforms you don't have stay listed as `NOT RUN`. `blocked` if something else stopped a check, such as a missing tool, or you ran nothing.
+- `checks`: the criteria in your table: `what` names them; `passed`, `failed` and `not_run` count its PASS, FAIL and NOT RUN rows. In a claim check, count the claims: verified is `passed`, reword or remove is `failed`.
 - `findings`: your bugs. A failed criterion is at least medium. Accessibility: Blocker is high, Major is medium, Minor is low.
 - `commit`: 7 to 40 hex characters, the commit you ran, from a clean checkout (nothing uncommitted but your own QA files): `git rev-parse --short HEAD` there, taken at the run, also when you committed nothing or the result is `blocked`. `null` only for a scenarios job, or a claim check with no build.
 
@@ -224,6 +225,7 @@ Don't add next steps such as "tick the plan box"; the lead decides what happens 
   "branch": "feat/invoice-filter",
   "commit": "9f3c2ab",
   "result": "blocked",
+  "checks": {"what": "M4 acceptance criteria", "passed": 1, "failed": 0, "not_run": 1},
   "findings": [],
   "evidence": ["docs/qa/M4.md#1", "docs/qa/M4/screens/1-overdue.png"],
   "blockers": [{"what": "No test card", "who": "pm", "need": "A sandbox account", "impact": "Payment flow not run"}],

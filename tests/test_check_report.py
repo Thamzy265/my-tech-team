@@ -258,6 +258,75 @@ class FormatTest(unittest.TestCase):
         self.check(text, 2, "more than one")
 
 
+def checks(**changes):
+    return dict({"what": "npm test", "passed": 12, "failed": 0, "not_run": 0}, **changes)
+
+
+class ChecksTest(unittest.TestCase):
+    """A tester or QA pass on a commit must say what ran (docs/design/v0.4.0.md, checks)."""
+
+    def check(self, code, needle="", args=(), **changes):
+        rc, out = run(markdown(report(**changes)), *args)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(rc, code, out)
+        self.assertIn(needle, out)
+        return out
+
+    def refused(self, needle, **changes):
+        for role in ("tester", "qa"):
+            with self.subTest(role=role, **changes):
+                out = self.check(2, needle, role=role, **changes)
+                self.assertEqual(len(out.strip().splitlines()), 1, out)
+
+    def test_a_pass_on_a_commit_without_checks_is_refused(self):
+        self.refused("report blocked")
+        self.refused("report blocked", checks=None)
+
+    def test_a_pass_with_nothing_passed_is_refused(self):
+        self.refused("report blocked", checks=checks(passed=0))
+        self.refused("report blocked", checks=checks(passed=0, not_run=12))
+
+    def test_a_pass_with_a_failed_check_is_refused(self):
+        self.refused("report fail", checks=checks(failed=1))
+
+    def test_a_pass_with_checks_that_passed_is_valid(self):
+        for role in ("tester", "qa"):
+            for value in (checks(), checks(passed=1, not_run=7)):
+                with self.subTest(role=role, checks=value):
+                    self.check(0, role=role, checks=value)
+
+    def test_a_bad_shape_is_refused_for_every_role_and_result(self):
+        missing = checks()
+        del missing["not_run"]
+        bad = [missing, checks(passed=-1), checks(failed=True), checks(passed=True),
+               checks(passed=1.0), checks(not_run="0"), checks(failed=None), checks(what=""),
+               checks(what=3), [checks()], [], "12 passed", 0, False, {}]
+        for value in bad:
+            for role, result, commit in (("tester", "pass", "9f3c2ab"), ("qa", "blocked", "9f3c2ab"),
+                                         ("developer", "fail", "9f3c2ab"), ("qa", "pass", None)):
+                with self.subTest(checks=value, role=role, result=result):
+                    self.check(2, "checks", role=role, result=result, commit=commit, checks=value)
+
+    def test_a_result_that_is_not_pass_needs_no_checks(self):
+        for role in ("tester", "qa"):
+            for result in ("fail", "blocked"):
+                for changes in ({}, {"checks": None}, {"checks": checks(passed=0, failed=3)}):
+                    with self.subTest(role=role, result=result, **changes):
+                        self.check(1, "not passed", role=role, result=result, **changes)
+
+    def test_a_pass_without_a_commit_needs_no_checks_and_is_still_stale(self):
+        for role in ("tester", "qa"):
+            with self.subTest(role=role):
+                self.check(0, role=role, commit=None)
+                self.check(1, "no commit", role=role, commit=None,
+                           args=("--repo", str(SCRIPT.parents[3]), "--head", "HEAD"))
+
+    def test_other_roles_need_no_checks(self):
+        for role in ("developer", "reviewer", "marketer"):
+            with self.subTest(role=role):
+                self.check(0, role=role)
+
+
 class StaleTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
