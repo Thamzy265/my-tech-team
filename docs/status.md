@@ -4,9 +4,16 @@
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
 - Stage: closing Q3 in the checker (`fix/v0.4.0-report-checks`). Design: `docs/design/v0.4.0.md`
 - Gates: developer open (Q3) · tester pass and reviewer approve with notes at 67a64e6 · QA fail (10 of 10 criteria, Q3 open) · PM merge waiting
-- Failed rounds: tools 1, skill text 3, guard 1, whole-branch review 1, QA 2
+- Failed rounds: tools 1, skill text 3, `checks` rule 1, guard 1, whole-branch review 1, QA 2
 - Waiting for the PM: nothing
 - Next: Q3 fix, all gates again, rebuild of the unpushed history, release deck, then the PM's approval
+
+## 2027-01-01 — v0.4.0 — review of the `checks` rule: block
+- Changed: `checks` is merged at 2ea60da. Tester pass (3 tests added, 20,000 fuzzed reports). The reviewer blocked it: closed for the tester, still open for QA
+- Gates: developer open · tester pass · reviewer block · QA open · PM merge waiting
+- Open findings: V1 (medium, same as the tester's T5): QA counts old PASS rows, so a pass with nothing run is accepted. Low: V2 (claim check counts), V3 (expected failures not defined), V4 (design note), T4 (design read)
+- First failed round of the new rule. All five go to the developer in one list. QA's real runs wait
+- Blockers: Developer: V1
 
 ## 2027-01-01 — v0.4.0 — Q3: the checker enforces it
 - Decision (PM, 2027-01-01): a tester or QA `pass` must state which checks ran and the result, and the checker refuses it otherwise. One more real run for QA on top of the one left (two in total). PM said: "yes, make the checker enforce it"
