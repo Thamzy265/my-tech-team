@@ -23,7 +23,7 @@ Version 0.3.1 was never released. Its changes are part of this release. To go ba
 ### Changed
 
 - **The guard refuses role agents at once.** It gives the reason and, if there is one, a safe alternative, and the role carries on. Before, a role waited for the PM. Your own session is still asked. Set `MY_TECH_TEAM_GUARD=ask` to be asked for role agents too. A session started with `--agent my-tech-team:<role>` counts as a role.
-- **The guard ignores text that nothing runs**, such as a commit message or a search.
+- **The guard ignores most text that nothing runs**, such as a commit message or a search.
 - The guard lets a command stop a process that it started, install into a virtual environment, and run `playwright install --dry-run` or `--list`.
 - Deletes and recursive permission changes by absolute path pass inside the project, if the session's folder has its own `.git`. They are still refused from a subfolder and inside `bash -c "..."`.
 - Findings go in one list, with one fix round and one re-check. A new Low or cleanup finding in a re-check becomes a dated task.
@@ -50,9 +50,9 @@ Version 0.3.1 was never released. Its changes are part of this release. To go ba
 
 The guard catches accidents. It is not a security barrier.
 
-- **Caught by 0.3.0, missed now:** a script written as plain text, then copied or moved and run in the same call; a document inside backticks that runs; some `kill -9` forms with a process number that isn't the command's own; a quoted `shutdown` that runs indirectly, or through PowerShell; an absolute delete of a folder that holds other repositories or worktrees, such as `<project>/.claude/worktrees/*`.
-- **Missed, as in 0.3.0:** `npx playwright@<version> install`; `find` with an option before a folder outside the project, such as `find -L`; `git -C` with escaped quotes inside `bash -c`; `update -g` with a versioned package manager.
-- **Refused although harmless:** an absolute project delete in the same command as, for example, `docker compose`; some `pip` forms inside a virtual environment, more of them on Debian 12; some `playwright install --dry-run` forms; `pnpm e2e -g "name"` (use `pnpm run e2e -g "name"`).
+- **Caught by 0.3.0, missed now:** a script written as plain text, then copied or moved and run in the same call; a `package.json`, CI, Compose or Ansible file written and run in the same call; `npm exec npm@<version> update -g` or `uninstall -g`; a document inside backticks that runs; some `kill -9` forms with a process number that isn't the command's own; a quoted `shutdown` that runs indirectly, or through PowerShell; an absolute delete of a folder that holds other repositories or worktrees, such as `<project>/.claude/worktrees/*`.
+- **Missed, as in 0.3.0:** `npx playwright@<version> install`; `find` with an option before a folder outside the project, such as `find -L`; `git -C` with escaped quotes inside `bash -c`; `npx npm@<version> update -g`.
+- **Refused although harmless:** a comment, or a merge, tag or stash message, that names a guarded command; `git -C <path> clean -nfd`, which only lists files; an absolute project delete in the same command as, for example, `docker compose`; some `pip` forms inside a virtual environment, more of them on Debian 12; some `playwright install --dry-run` forms; `pnpm e2e -g "name"` (use `pnpm run e2e -g "name"`).
 - The guard does not follow symlinks. Input of about 400,000 characters can take longer than the hook's time limit, and the command then runs.
 - Not tested: Windows, and installs on Codex, Gemini CLI, GitHub Copilot and Cursor.
 
