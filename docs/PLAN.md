@@ -31,7 +31,7 @@ Builds on standing approval, change 9 in the [Agent SDK design](design/agent-sdk
 - [ ] **Stops:** the plan is finished, the spending limit is reached, an item fails two rounds, or the PM stops it. It never extends itself.
 
 ## Fixes with a date
-- Guard findings G16, G17, G20, G22 to G27, G29 to G32, G34 to G37, Q1, R1 and R2 (all low), the three missing tests in R3, and `find` with any option before an outside folder. Skill text: U1 (QA's `blocked` rule needs an exception for a scenarios job and a claim check, and a way to pass after the PM has done the steps) and U2 (what the tester and QA do when someone else's uncommitted file is in the tree) and W1 (QA's table doesn't show which rows were kept from an earlier commit). U1 also covers the `checks` line in the QA skill. Owner: developer. Due 2027-01-31. Details: [status log](status.md).
+- Guard findings G16, G17, G20, G22 to G27, G29 to G32, G34 to G37, Q1, R1 and R2 (all low), the three missing tests in R3, and `find` with any option before an outside folder. Skill text: U1 (QA's `blocked` rule needs an exception for a scenarios job and a claim check, and a way to pass after the PM has done the steps) and U2 (what the tester and QA do when someone else's uncommitted file is in the tree) and W1 (QA's table doesn't show which rows were kept from an earlier commit) and Q4 (a tester that ran nothing still writes `pass`; the checker refuses it). U1 also covers the `checks` line in the QA skill. Owner: developer. Due 2027-01-31. Details: [status log](status.md).
 
 ## Later
 Lines with their triggers are in [Agent SDK design](design/agent-sdk.md#later-lines) and [v0.4.0 design](design/v0.4.0.md#later-lines).

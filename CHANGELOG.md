@@ -44,7 +44,7 @@ Version 0.3.1 was never released. Its changes are part of this release. To go ba
 ### Tested
 
 - Automated tests for the guard and the report check, and scenarios with fresh agents. See `docs/testing/results/v0.4.0.md` and `v0.3.1.md`.
-- Real Claude Code sessions with a scripted model. See `docs/qa/v0.4.0.md`.
+- Claude Code sessions with a scripted model, and six short runs of the tester with a real model. See `docs/qa/v0.4.0.md`.
 - A replay of 962 logged commands gave no new false prompts from real work (an earlier build of the guard).
 
 ### Known gaps
@@ -55,6 +55,8 @@ The guard catches accidents. It is not a security barrier.
 - **Missed, as in 0.3.0:** `npx playwright@<version> install`; `find` with an option before a folder outside the project, such as `find -L`; `git -C` with escaped quotes inside `bash -c`; `npx npm@<version> update -g`.
 - **Refused although harmless:** a comment, or a merge, tag or stash message, that names a guarded command; `git -C <path> clean -nfd`, which only lists files; an absolute project delete in the same command as, for example, `docker compose`; some `pip` forms inside a virtual environment, more of them on Debian 12; some `playwright install --dry-run` forms; `pnpm e2e -g "name"` (use `pnpm run e2e -g "name"`).
 - The guard does not follow symlinks. Input of about 400,000 characters can take longer than the hook's time limit, and the command then runs.
+- A tester that ran nothing can still write `pass`. The report check refuses it, and the lead asks again.
+- Only the tester's report was checked with a real model in a Claude Code session, not the reports of the developer, reviewer and QA.
 - Not tested: Windows, and installs on Codex, Gemini CLI, GitHub Copilot and Cursor.
 
 ## [0.3.0] - 2026-10-22

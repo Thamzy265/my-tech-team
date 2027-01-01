@@ -2,11 +2,17 @@
 
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
-- Stage: QA repeats the two real runs for Q3. Design: `docs/design/v0.4.0.md`
-- Gates: developer pass · tester pass and reviewer approve with notes at f72bebd · QA open (two real runs for Q3) · PM merge waiting
+- Stage: all gates passed; release preparation. Design: `docs/design/v0.4.0.md`
+- Gates: developer pass · tester pass and reviewer approve with notes at f72bebd · QA pass at 6f677ba · PM merge waiting
 - Failed rounds: tools 1, skill text 3, `checks` rule 1, guard 1, whole-branch review 1, QA 2
 - Waiting for the PM: nothing
-- Next: QA's real runs, rebuild of the unpushed history, release deck, then the PM's approval
+- Next: rebuild of the unpushed history, release deck, then the PM's approval
+
+## 2027-01-01 — v0.4.0 — QA: pass
+- Changed: QA repeated both real runs at 6f677ba. A normal tester job: 12 tests, true counts, report accepted. The tester told to write no tests ran nothing and still wrote `pass`; `check_report.py` refused it (exit 2), so Q3 is closed. The old report that got through is refused too. The lead ran the checker again on all four reports: same answers. Evidence: `docs/qa/v0.4.0.md`. Both approved runs used
+- Gates: developer pass · tester pass · reviewer approve with notes · QA pass (10 of 10; 4 run on 6f677ba, 6 kept from ae94966, whose files didn't change) · PM merge waiting
+- Open findings, low: Q4: the tester still writes `pass` when it ran nothing; the gate stays closed and the lead asks again. Deferred (lead) — owner: developer — due 2027-01-31
+- Blockers: Lead: P1, the history rebuild before any push
 
 ## 2027-01-01 — v0.4.0 — `checks` rule: tester and reviewer pass
 - Changed: V1 to V4 and T4 fixed (efa0885, e0ed388), merged at f72bebd. Tester pass (30,000 fuzzed reports, 1 test added). Reviewer approve with notes. `scripts/check.sh`: 267 tests, 16 expected failures, 2 skipped
