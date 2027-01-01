@@ -11,6 +11,7 @@ Version 0.3.1 was never released. Its changes are part of this release. To go ba
 ### Added
 
 - **A report the lead can check.** Every role report ends with a JSON block. `skills/lead/scripts/check_report.py` checks it. It needs Python 3; without it, the lead checks by hand.
+- A tester or QA `pass` on a commit must say which checks ran. The check refuses it if nothing passed or a check failed. It can't tell whether the numbers are true.
 - **Gates are tied to a commit.** When product code changes after a gate passed, that gate runs again, on the change. Changes to docs, test files, `.maestro/` and `playwright.config.*` don't count.
 - The check prints a `confirm:` line for each Medium or higher finding that isn't fixed, so the lead checks the PM's decision, the plan line or the reason.
 - QA writes use scenarios before the build. The developer doesn't see them.
