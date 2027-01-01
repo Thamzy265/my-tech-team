@@ -2,11 +2,18 @@
 
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
-- Stage: QA in a real session, criterion 8 again. Design: `docs/design/v0.4.0.md`
-- Gates: developer pass · tester pass · reviewer approve with notes (67a64e6) · QA open (criterion 8) · PM merge waiting
-- Failed rounds: tools 1, skill text 2, guard 1, whole-branch review 1, QA 1
-- Waiting for the PM: nothing now
-- Next: QA criterion 8 again, rebuild of the unpushed history, release deck, then the PM's approval
+- Stage: Q3 waits for the PM's choice. Design: `docs/design/v0.4.0.md`
+- Gates: developer open (Q3) · tester pass and reviewer approve with notes at 67a64e6 · QA fail (10 of 10 criteria, Q3 open) · PM merge waiting
+- Failed rounds: tools 1, skill text 3, guard 1, whole-branch review 1, QA 2
+- Waiting for the PM: how to close Q3
+- Next: Q3, rebuild of the unpushed history, release deck, then the PM's approval
+
+## 2027-01-01 — v0.4.0 — QA: 10 of 10 criteria, one new medium finding
+- Changed: criterion 8 passes at 67a64e6 with a real model: a normal tester job committed its tests, ran the suite on a clean tree and its report was accepted. Q2 fixed. Evidence: `docs/qa/v0.4.0.md`. 2 of the 3 approved runs used
+- Gates: developer open · tester pass · reviewer approve with notes · QA fail · PM merge waiting
+- Open findings: Q3 (medium, was T1): told to write no tests, a real tester ran no suite, wrote "Suite: not run" and still said `pass`. `check_report.py` accepted it, because it reads only the JSON block. Seen once
+- Third failed round on this text: no more rewording. The choice goes to the PM
+- Blockers: Lead: Q3, needs the PM
 
 ## 2027-01-01 — v0.4.0 — evidence rule: tester and reviewer pass
 - Changed: `pass` now needs the checks run on the named commit with a clean tree; a tester that ran no suite reports `blocked` (9c50728, merged at 67a64e6). Tester pass. Reviewer approve with notes. Checks: 253 tests, 16 expected failures, 2 skipped. The PM was told about the second failed round before this try
