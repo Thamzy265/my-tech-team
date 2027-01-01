@@ -2,11 +2,18 @@
 
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
-- Stage: fixing T1, from the review of the Q2 fix. Design: `docs/design/v0.4.0.md`
-- Gates: developer open (T1) · tester pass and reviewer block at 4e48d4b · QA fail (9 of 10) · PM merge waiting
+- Stage: QA in a real session, criterion 8 again. Design: `docs/design/v0.4.0.md`
+- Gates: developer pass · tester pass · reviewer approve with notes (67a64e6) · QA open (criterion 8) · PM merge waiting
 - Failed rounds: tools 1, skill text 2, guard 1, whole-branch review 1, QA 1
 - Waiting for the PM: nothing now
-- Next: T1 fix, tester, reviewer, QA criterion 8 again, rebuild of the unpushed history, release deck, then the PM's approval
+- Next: QA criterion 8 again, rebuild of the unpushed history, release deck, then the PM's approval
+
+## 2027-01-01 — v0.4.0 — evidence rule: tester and reviewer pass
+- Changed: `pass` now needs the checks run on the named commit with a clean tree; a tester that ran no suite reports `blocked` (9c50728, merged at 67a64e6). Tester pass. Reviewer approve with notes. Checks: 253 tests, 16 expected failures, 2 skipped. The PM was told about the second failed round before this try
+- Gates: developer pass · tester pass · reviewer approve with notes · QA open · PM merge waiting
+- Open findings: Q2 (medium, needs QA's real run), U1 and U2 (low, both hold back a good report and never let a bad one through)
+- Decision (lead): U1 (with the tester's T3) and U2 deferred — owner: developer — due 2027-01-31. The reviewer agrees that a dated task is enough
+- Blockers: QA: Q2 · Lead: P1, the history rebuild before any push
 
 ## 2027-01-01 — v0.4.0 — review of the Q2 fix: block
 - Changed: the Q2 fix (f369307, 4c48ca8) is merged at 4e48d4b. The tester passed it. The reviewer blocked it: a tester that ran no suite could say `pass` and name the branch head, and the check accepted it. N1 to N3 fixed
