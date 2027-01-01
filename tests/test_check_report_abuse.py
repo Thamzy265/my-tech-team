@@ -164,6 +164,15 @@ class ChecksAbuseTest(RepoMixin, unittest.TestCase):
                 self.assertNotIn("\x1b", out)
                 self.assertNotIn("0000000", out)
 
+    def test_a_failure_with_nothing_passed_is_a_fail_not_a_blocked(self):
+        # "blocked" is not a failed round, so the message must not send a failure there.
+        for role in ("tester", "qa"):
+            with self.subTest(role=role):
+                rc, out = self.gate(role, {"what": "npm test", "passed": 0, "failed": 2, "not_run": 0})
+                self.assertEqual(rc, 2, out)
+                self.assertIn("report fail", out)
+                self.assertNotIn("report blocked", out)
+
 
 class StaleAbuseTest(RepoMixin, unittest.TestCase):
     def test_deleted_file(self):
