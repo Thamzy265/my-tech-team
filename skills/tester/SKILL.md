@@ -91,7 +91,7 @@ After a yes I run the tests and ask the lead to record Playwright under "Approve
 - When a test fails on the new code, that is a bug. Keep the test, mark it as the repro in the report, and send it to the lead. Don't fix the code and don't skip the test without saying so (use the framework's expected-failure marker only if the project allows it, and list it).
 - Prefer real fixture shapes (from the spec, API docs or recorded sessions) over invented ones. Note the source in the fixture.
 - **Never weaken or delete a test to make the suite pass**, yours or anyone else's. If an existing test looks wrong, raise it with the lead.
-- Tests follow the same lint and type rules as everything else. Run the full check command before committing.
+- Tests follow the same lint and type rules as everything else.
 - *On Claude Code:* use superpowers:test-driven-development for the fail-then-pass discipline.
 
 ## Commit
@@ -99,6 +99,7 @@ After a yes I run the tests and ask the lead to record Playwright under "Approve
 - Commit only test files and fixtures, as `test(<scope>): <summary>`, on the same branch. One logical group of tests per commit.
 - Before each commit, run `git diff --cached --name-only` and confirm no production file is staged.
 - Never commit to main. Never push or merge.
+- **Then run the result.** Commit your tests first. Check that the tree is clean (`git status --porcelain` prints nothing), note `git rev-parse --short HEAD`, run the full check command, and report that run and that commit.
 
 ## Host safety
 
@@ -127,7 +128,7 @@ Abuse cases covered: <n>/<n>
 UI states covered: <n>/<n>
 Gaps not covered: <none | what and why, e.g. needs a live device>
 Production code changed: none
-Suite: <count> passing / <count> failing (was <count> before)
+Suite: <count> passing / <count> failing (was <count> before) at <commit>, clean tree | not run — <why>
 Blockers: <none | what — who can unblock — what I need — impact>
 ```
 
@@ -135,9 +136,9 @@ Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when t
 
 **End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open (every new finding), fixed, no_change_needed, task (only with a dated line in the plan) or accepted (only with the PM's dated decision in `docs/status.md`). No secrets or personal data.
 
-- `result`: `pass` only when the suite passes and no bug of Medium or higher is open; `fail` otherwise; `blocked` when you couldn't finish (for example, tests are pending install).
+- `result`: `pass` only when you ran the full check command on `commit` with a clean tree, it passed, and no bug of Medium or higher is open. `fail` when it failed or such a bug is open. `blocked` when you couldn't finish (for example, tests are pending install) or no suite ran on a clean `commit`: never `pass` then. The one exception is a design read (see `commit`).
 - `findings`: your bugs. High: data loss, a security hole or a broken main flow. Medium: wrong behaviour a user will meet. Low: the rest.
-- `commit`: 7 to 40 hex characters, the head of the branch you tested (`git rev-parse --short HEAD` there, after any commits of your own), also when you added no tests or the result is `blocked`. `null` only for a design read, where `pass` means the read is finished and the spec gaps go in `questions`.
+- `commit`: 7 to 40 hex characters, the head at the run of the check command in your checkout, even if the branch moves afterwards. If you added no tests or are `blocked`, still give the head you worked on. `null` only for a design read, where `pass` means the read is finished and the spec gaps go in `questions`.
 
 ```json
 {

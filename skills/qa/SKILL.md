@@ -212,9 +212,9 @@ Don't add next steps such as "tick the plan box"; the lead decides what happens 
 
 **End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open (every new finding), fixed, no_change_needed, task (only with a dated line in the plan) or accepted (only with the PM's dated decision in `docs/status.md`). No secrets or personal data.
 
-- `result`: `fail` if any check fails. `pass` if everything you can run passes; needs-PM items and platforms you don't have stay listed as `NOT RUN`. `blocked` if something else stopped a check, such as a missing tool.
+- `result`: `fail` if any check fails. `pass` only if you ran checks on `commit` and everything you could run passed (the two `null` cases below run no commit); needs-PM items and platforms you don't have stay listed as `NOT RUN`. `blocked` if something else stopped a check, such as a missing tool, or you ran nothing.
 - `findings`: your bugs. A failed criterion is at least medium. Accessibility: Blocker is high, Major is medium, Minor is low.
-- `commit`: 7 to 40 hex characters, the commit you ran: `git rev-parse --short HEAD` in the checkout you ran it in, taken at the run, also when you committed nothing or the result is `blocked`. `null` only for a scenarios job, or a claim check with no build.
+- `commit`: 7 to 40 hex characters, the commit you ran, from a clean checkout (nothing uncommitted but your own QA files): `git rev-parse --short HEAD` there, taken at the run, also when you committed nothing or the result is `blocked`. `null` only for a scenarios job, or a claim check with no build.
 
 ```json
 {
