@@ -137,7 +137,7 @@ Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when t
 
 - `result`: `pass` only when the suite passes and no bug of Medium or higher is open; `fail` otherwise; `blocked` when you couldn't finish (for example, tests are pending install).
 - `findings`: your bugs. High: data loss, a security hole or a broken main flow. Medium: wrong behaviour a user will meet. Low: the rest.
-- `commit`: the branch's last commit, with your tests, 7 to 40 hex characters. `null` only for a design read, where `pass` means the read is finished and the spec gaps go in `questions`.
+- `commit`: 7 to 40 hex characters, the head of the branch you tested (`git rev-parse --short HEAD` there, after any commits of your own), also when you added no tests or the result is `blocked`. `null` only for a design read, where `pass` means the read is finished and the spec gaps go in `questions`.
 
 ```json
 {

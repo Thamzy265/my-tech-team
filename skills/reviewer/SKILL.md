@@ -151,7 +151,7 @@ Blockers: <none | what — who can unblock — what I need — impact>
 
 - `result`: `pass` for approve or approve with notes, `fail` for Block, `blocked` when you couldn't finish the review.
 - `status`: `task` for a finding with a dated plan task; `accepted` for one marked `skipped` or covered by a PM risk decision (a Low correctness, security or privacy finding still needs the PM's decision; a cleanup one doesn't). A Medium or higher that is still `open`, or a High or Critical marked `task`, can't go with `pass`.
-- `commit`: the commit you reviewed (main's, in feature mode), 7 to 40 hex characters.
+- `commit`: 7 to 40 hex characters, the head of the branch you reviewed (main's, in feature mode; `git rev-parse --short <branch>`), never `null`, also when the result is `blocked`.
 
 ```json
 {
