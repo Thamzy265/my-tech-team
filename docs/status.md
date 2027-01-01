@@ -3,10 +3,18 @@
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
 - Stage: QA in a real session. Design: `docs/design/v0.4.0.md`
-- Gates: developer pass · tester pass · reviewer approve with notes (981fe59) · QA open · PM merge waiting
+- Gates: developer pass · tester pass · reviewer approve with notes (981fe59) · QA blocked on criterion 8 (terminal login) · PM merge waiting
 - Failed rounds: tools 1, skill text 1, guard 1, whole-branch review 1
-- Waiting for the PM: how much of the usage review and the v0.4.0 deck may go public (P1), and which email new commits use; both before any push
-- Next: QA, then changelog, README results, version bump and release deck, then the PM's approval
+- Waiting for the PM: log in to the terminal `claude`, for the last QA check; how much of the usage review and the v0.4.0 deck may go public (P1), and which email new commits use, both before any push
+- Next: QA criterion 8 on the release files, release deck, then the PM's approval
+
+## 2027-01-01 — v0.4.0 — QA: 9 of 10, and release files
+- Changed: QA ran the real CLI with a scripted model: loading, role refusals, asks, the environment variable, `--agent`, hook input and the version check all pass. Evidence: `docs/qa/v0.4.0.md`. Changelog, README results and version 0.4.0 prepared; no release
+- Gates: developer pass · tester pass · reviewer approve with notes · QA blocked · PM merge waiting
+- Not run: criterion 8, a role run with a real model. The terminal `claude` is logged out and only the PM can log in
+- Open findings: Q1 (low): the refusal for a browser or brew install suggests a Python alternative. Deferred — owner: developer — due 2027-01-31
+- The version bump touches two manifest files after the gates. QA's last check runs on the new commit; the tester and reviewer confirm that change before the merge
+- Blockers: QA: terminal login, needs the PM · Lead: P1, needs the PM
 
 ## 2026-12-31 — v0.4.0 — tester and re-review: pass
 - Changed: the tester passed the guard follow-up (51ee202, 4 tests added); no injection found in 2,440 inputs. The reviewer approved with notes at 981fe59: C1 to C8, D1 and D2 fixed. After the merge `scripts/check.sh` passed (253 tests, 16 expected failures, 2 skipped). R4 (design note wording) fixed by the lead

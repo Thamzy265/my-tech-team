@@ -4,33 +4,57 @@ All notable changes to this project are recorded here. The format follows Keep a
 
 ## [Unreleased]
 
-### Fixed
+## [0.4.0] - 2027-01-01
 
-- The guard no longer asks when `-g` is a test filter behind a script or test runner, such as `playwright test -g "name"` run through a package manager. Global installs still ask, also behind a runner and with a version (`npm exec npm@latest install -g`).
-- The guard now sees git commands with options before the subcommand, such as `git -C <path> reset --hard`. File commands in a throwaway worktree under a temp folder don't ask.
-- The guard judges each `git restore` on its own: a staged one no longer hides a plain one in the same command.
-- The reviewer's verdict rules no longer give two answers for an open Low finding.
-- The tester and developer skills no longer tell roles to check old files out over the working tree, which the guard stops. They use a throwaway worktree.
+Version 0.3.1 was never released. Its changes are part of this release. To go back, install 0.3.0.
+
+### Added
+
+- **A report the lead can check.** Every role report ends with a JSON block. `skills/lead/scripts/check_report.py` checks it. It needs Python 3; without it, the lead checks by hand.
+- **Gates are tied to a commit.** When product code changes after a gate passed, that gate runs again, on the change. Changes to docs, test files, `.maestro/` and `playwright.config.*` don't count.
+- The check prints a `confirm:` line for each Medium or higher finding that isn't fixed, so the lead checks the PM's decision, the plan line or the reason.
+- QA writes use scenarios before the build. The developer doesn't see them.
+- After two failed rounds the team stops and looks at the design again, before one last try.
+- The lead works in short sessions. The status log starts with a `Current state` section that a new session reads first.
+- `skills/lead/scripts/version_check.sh` says when a newer release exists. It contacts GitHub once per session and sends no data.
+- `scripts/lint_release.py` checks that the version matches everywhere.
+- Evals for `claude plugin eval` (needs Claude Code 2.1.269 or later). They have not been run. Running them costs money.
 
 ### Changed
 
+- **The guard refuses role agents at once.** It gives the reason and, if there is one, a safe alternative, and the role carries on. Before, a role waited for the PM. Your own session is still asked. Set `MY_TECH_TEAM_GUARD=ask` to be asked for role agents too. A session started with `--agent my-tech-team:<role>` counts as a role.
+- **The guard ignores text that nothing runs**, such as a commit message or a search.
+- The guard lets a command stop a process that it started, install into a virtual environment, and run `playwright install --dry-run` or `--list`.
+- Deletes and recursive permission changes by absolute path pass inside the project, if the session's folder has its own `.git`. They are still refused from a subfolder and inside `bash -c "..."`.
 - Findings go in one list, with one fix round and one re-check. A new Low or cleanup finding in a re-check becomes a dated task.
 - The lead splits big items into parts of about one day of building.
 - For large items the tester reads the design and reports spec gaps before the deck goes to the PM.
 - A role that waits for the PM's yes carries on with other work.
 - The lead logs start, finish and waiting time. The PM update has a "Waiting time" section.
 
+### Fixed
+
+- The guard no longer asks when `-g` is a test filter, such as `playwright test -g "name"` run through a package manager. Global installs are still caught, also behind a runner and with a version.
+- The guard sees git commands with options before the subcommand, such as `git -C <path> reset --hard`. File commands in a throwaway worktree under a temp folder pass.
+- The guard judges each `git restore` on its own.
+- The reviewer's verdict rules no longer give two answers for an open Low finding.
+- The tester and developer skills use a throwaway worktree for old code. The reviewer reports a missing Later line to the lead; it can't edit the plan.
+
 ### Tested
 
-- One core scenario per role and three new ones (one fix round, re-check, lead planning) pass on the changed skills. See `docs/testing/results/v0.3.1.md`.
-- A replay of 962 logged commands gave no new false prompts from real work.
+- Automated tests for the guard and the report check, and scenarios with fresh agents. See `docs/testing/results/v0.4.0.md` and `v0.3.1.md`.
+- Real Claude Code sessions with a scripted model. See `docs/qa/v0.4.0.md`.
+- A replay of 962 logged commands gave no new false prompts from real work (an earlier build of the guard).
 
 ### Known gaps
 
-- The guard misses `git -C` with escaped quotes inside another quoted command, such as `bash -c "git -C \"/srv/app\" reset --hard"`.
-- The guard misses `update -g` and `uninstall -g` with a versioned package manager, such as `npm exec npm@latest update -g foo`.
-- The guard asks when an install word is an argument of a test runner with `-g`, such as `pnpm exec playwright test -g add --project=chromium`.
-- The guard still asks for a package script called by its short name with `-g`, such as `pnpm e2e -g "name"`. Use `pnpm run e2e -g "name"`.
+The guard catches accidents. It is not a security barrier.
+
+- **Caught by 0.3.0, missed now:** a script written as plain text, then copied or moved and run in the same call; a document inside backticks that runs; some `kill -9` forms with a process number that isn't the command's own; a quoted `shutdown` that runs indirectly, or through PowerShell; an absolute delete of a folder that holds other repositories or worktrees, such as `<project>/.claude/worktrees/*`.
+- **Missed, as in 0.3.0:** `npx playwright@<version> install`; `find` with an option before a folder outside the project, such as `find -L`; `git -C` with escaped quotes inside `bash -c`; `update -g` with a versioned package manager.
+- **Refused although harmless:** an absolute project delete in the same command as, for example, `docker compose`; some `pip` forms inside a virtual environment, more of them on Debian 12; some `playwright install --dry-run` forms; `pnpm e2e -g "name"` (use `pnpm run e2e -g "name"`).
+- The guard does not follow symlinks. Input of about 400,000 characters can take longer than the hook's time limit, and the command then runs.
+- Not tested: Windows, and installs on Codex, Gemini CLI, GitHub Copilot and Cursor.
 
 ## [0.3.0] - 2026-10-22
 
