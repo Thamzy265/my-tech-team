@@ -121,9 +121,9 @@
       <thead><tr><th>Check</th><th>Result</th></tr></thead>
       <tbody>
         <tr><td>Automated tests</td><td>267 run, no unexpected failures. 16 known gaps are marked as expected failures, 2 tests skipped</td></tr>
-        <tr><td>Tester</td><td>Pass. No way found to inject a command through the guard in 2,440 tries, or to get an untested pass through the report check in 30,000</td></tr>
+        <tr><td>Tester</td><td>Pass. No command injection found in 2,440 crafted inputs for the project-folder rule. No pass without a passed check found in 30,000 made-up reports. The check can't tell whether the numbers are true</td></tr>
         <tr><td>Reviewer (code, security, privacy)</td><td>Approved with notes. The remaining low findings have an owner and a date: 31 January</td></tr>
-        <tr><td>QA in real Claude Code sessions</td><td>Pass, 10 of 10. In the last real run a tester tested nothing and still wrote "pass". The new check refused it</td></tr>
+        <tr><td>QA in real Claude Code sessions</td><td>Pass, 10 of 10: 4 on the final files, 6 kept from an earlier commit whose files didn't change. 2 used a real model. In the last run a tester tested nothing and still wrote "pass"; the new check refused it</td></tr>
         <tr><td>962 logged commands replayed</td><td>No new false alarm from real work (an earlier build of the guard)</td></tr>
       </tbody>
     </table></div>

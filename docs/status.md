@@ -5,8 +5,15 @@
 - Stage: all gates passed; release preparation. Design: `docs/design/v0.4.0.md`
 - Gates: developer pass · tester pass and reviewer approve with notes at 0ac6cdc · QA pass at 3fed7ce · PM merge waiting
 - Failed rounds: tools 1, skill text 3, `checks` rule 1, guard 1, whole-branch review 1, QA 2
-- Waiting for the PM: nothing
-- Next: the reviewer checks the rebuilt history, then the PM's approval of the release deck
+- Waiting for the PM: approval of push, pull request, merge, tag and release; the app plan and quotes that the push makes public
+- Next: the PM's decision on the release
+
+## 2027-01-01 — v0.4.0 — rebuilt history: reviewer approves
+- Changed: the reviewer scanned everything a push adds and approved it with notes at b9b42e0: P1 fixed. X1 (low): two rows of the release deck said too much; fixed by the lead
+- Gates: developer pass · tester pass · reviewer approve with notes · QA pass · PM merge waiting
+- Open findings: X3 (low), for the PM: the push also publishes the plan for a separate app and word-for-word PM quotes
+- For the release: push this branch by name only, use a merge commit, and make the tag in this repository folder
+- Blockers: none
 
 ## 2027-01-01 — v0.4.0 — history rebuilt
 - Changed: the 123 unpushed commits were rebuilt without the private wording and with the GitHub noreply address, as the PM approved. Same subjects, dates and parents. Only `docs/research/usage-review-2026-12.md` and `docs/slides/v0.4.0.html` differ. Commit ids in the docs were updated. Commits that were already public did not change
