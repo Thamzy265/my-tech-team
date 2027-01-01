@@ -59,6 +59,9 @@ def lint_report_block(role, body):
     except ValueError as exc:
         return [f"report block: not valid JSON ({exc})"]
     keys = set(check_report.KEYS)
+    checked = role in check_report.CHECKED_ROLES
+    if checked:
+        keys.add("checks")
     if not isinstance(report, dict) or set(report) != keys:
         return [f"report block: keys must be exactly {', '.join(sorted(keys))}"]
 
@@ -73,6 +76,10 @@ def lint_report_block(role, body):
             errors.append(f"report block: {message}")
 
     need(report["role"] == role, f"role must be '{role}'")
+    if checked:
+        wanted = {"what", *check_report.CHECK_COUNTS}
+        need(isinstance(report["checks"], dict) and set(report["checks"]) == wanted,
+             f"checks must show a filled example with {', '.join(sorted(wanted))}")
     need(report["commit"] is not None or role == "marketer",
          "commit must be 7 to 40 hex characters (null only for the marketer's example)")
     for field in ("blockers", "questions"):

@@ -136,7 +136,8 @@ Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when t
 
 **End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open (every new finding), fixed, no_change_needed, task (only with a dated line in the plan) or accepted (only with the PM's dated decision in `docs/status.md`). No secrets or personal data.
 
-- `result`: `pass` only when you ran the full check command on `commit` with a clean tree, it passed, and no bug of Medium or higher is open. `fail` when it failed or such a bug is open. `blocked` when you couldn't finish (for example, tests are pending install) or no suite ran on a clean `commit`: never `pass` then. The one exception is a design read (see `commit`).
+- `result`: `pass` only when you ran the full check command on `commit` with a clean tree, it passed, and no bug of Medium or higher is open. `fail` when it failed or such a bug is open. `blocked` when you couldn't finish (for example, tests are pending install) or no suite ran on a clean `commit`. The one exception is a design read (see `commit`).
+- `checks`: only the run of the full check command on `commit`: `what` is the command, then `passed`, `failed` and `not_run`. Single commands, reproductions and guard refusals don't count. If that run didn't happen, `passed` is 0 and the result is `blocked`. If it prints no counts, count each command as one check.
 - `findings`: your bugs. High: data loss, a security hole or a broken main flow. Medium: wrong behaviour a user will meet. Low: the rest.
 - `commit`: 7 to 40 hex characters, the head at the run of the check command in your checkout, even if the branch moves afterwards. If you added no tests or are `blocked`, still give the head you worked on. `null` only for a design read, where `pass` means the read is finished and the spec gaps go in `questions`.
 
@@ -148,6 +149,7 @@ Write `n/a — <reason>` for "Abuse cases covered" or "UI states covered" when t
   "branch": "feat/invoice-filter",
   "commit": "4d1e8b0",
   "result": "fail",
+  "checks": {"what": "pytest", "passed": 41, "failed": 1, "not_run": 2},
   "findings": [{"id": "T1", "severity": "medium", "status": "open", "summary": "An end date before the start date returns 500"}],
   "evidence": ["tests/test_filter.py::test_end_before_start"],
   "blockers": [{"what": "Chromium not installed", "who": "pm", "need": "A yes to the install", "impact": "2 e2e tests not run"}],

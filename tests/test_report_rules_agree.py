@@ -19,6 +19,7 @@ GOOD = {
     "evidence": ["tests/test_demo.py"],
     "blockers": [{"what": "No card", "who": "pm", "need": "An account", "impact": "Not run"}],
     "questions": [{"question": "Show it?", "options": ["Yes", "No"], "recommendation": "No"}],
+    "checks": {"what": "npm test", "passed": 3, "failed": 1, "not_run": 0},
 }
 
 
@@ -63,6 +64,9 @@ class AgreementTest(unittest.TestCase):
             "pass with open medium": with_(("result",), "pass"),
             "commit": with_(("commit",), "main"),
             "five options": with_(("questions", 0, "options"), list("abcde")),
+            "checks count true": with_(("checks", "passed"), True),
+            "checks count negative": with_(("checks", "not_run"), -1),
+            "checks not an object": with_(("checks",), []),
         }
         for name, data in cases.items():
             with self.subTest(case=name):

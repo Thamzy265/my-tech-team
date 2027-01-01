@@ -128,7 +128,9 @@ REPORT = {
     "evidence": [],
     "blockers": [{"what": "No card", "who": "pm", "need": "An account", "impact": "Not run"}],
     "questions": [{"question": "Show it?", "options": ["Yes", "No"], "recommendation": "No"}],
+    "checks": {"what": "npm test", "passed": 3, "failed": 1, "not_run": 0},
 }
+NO_CHECKS = {k: v for k, v in REPORT.items() if k != "checks"}
 
 
 class ReportBlock(unittest.TestCase):
@@ -148,7 +150,7 @@ class ReportBlock(unittest.TestCase):
 
     def test_valid_block_passes(self):
         self.assertEqual(self.errors(REPORT), [])
-        self.assertEqual(self.errors({**REPORT, "role": "marketer", "commit": None}, role="marketer"), [])
+        self.assertEqual(self.errors({**NO_CHECKS, "role": "marketer", "commit": None}, role="marketer"), [])
 
     def test_every_role_skill_needs_one_block(self):
         for role in ("developer", "tester", "reviewer", "qa", "marketer"):
@@ -161,6 +163,20 @@ class ReportBlock(unittest.TestCase):
             with self.subTest(field=field):
                 self.assertTrue(any(f"report block: {field} must show a filled example" in e
                                     for e in self.errors({**REPORT, field: []})))
+
+    def test_only_the_tester_and_qa_examples_show_checks(self):
+        for role in ("tester", "qa"):
+            with self.subTest(role=role):
+                self.assertEqual(self.errors({**REPORT, "role": role}, role=role), [])
+                for block in (NO_CHECKS, {**REPORT, "checks": None},
+                              {**REPORT, "checks": {**REPORT["checks"], "extra": 1}}):
+                    self.assertTrue(any("report block:" in e and "checks" in e
+                                        for e in self.errors({**block, "role": role}, role=role)))
+        for role in ("developer", "reviewer", "marketer"):
+            with self.subTest(role=role):
+                self.assertEqual(self.errors({**NO_CHECKS, "role": role}, role=role), [])
+                self.assertTrue(any("report block: keys" in e
+                                    for e in self.errors({**REPORT, "role": role}, role=role)))
 
     def test_lead_needs_no_block(self):
         self.assertEqual(self.errors(role="lead"), [])
