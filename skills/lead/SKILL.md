@@ -125,12 +125,12 @@ python3 <skill folder>/scripts/check_report.py <report file> --role <role> --rep
 - **Read the lines above the result.** `confirm:` names a finding that isn't `fixed`: check what the line says (PM decision, plan line or reason), or the gate has not passed. `blocker on a pass:` names a blocker to clear or report.
 - **Gates are tied to a commit.** If production code changed after a gate's commit, that gate runs again. Its brief covers only the files changed since that commit and what they affect. Check all four reports again before you ask for the merge.
 - These don't count as production code: `docs/` at the root; `tests/`, `test/`, `e2e/`, `__tests__/` and `.maestro/` folders at any depth; files named `test_*.py` or `playwright.config.*`, and code files (not YAML, JSON or SQL) named `*_test.*`, `*.test.*` or `*.spec.*`. If the project ships code from such a path, don't rely on this: run the gate again when it changes. Add `--ignore <path>` (one file, or a folder ending in `/`) for other such files (`.gitignore`, `CLAUDE.md`), never for production code.
-- Design reads, scenarios and marketing have no commit: leave out `--repo` and `--head`, not `--role`. Without Python 3, check the same points by hand.
-- A tester or QA `pass` on a commit needs `checks`, with at least 1 `passed` and 0 `failed`. The script can't tell whether the numbers are true: compare them with the Suite line or QA's table.
+- Design reads, scenarios, claim checks and marketing have no commit: leave out `--repo` and `--head`, not `--role`. Without Python 3, check the same points by hand.
+- No `pass` has a `failed` check, and a tester or QA `pass` on a commit needs `checks` with at least 1 `passed`. The script can't tell whether the numbers are true: compare them with what ran on that commit (the Suite line, or QA's rows run on it), not QA's whole table.
 
 ### Two failed rounds, then stop
 
-A round fails when a gate returns `fail` or an open Medium or higher finding. Count per item, across all gates, and log each one. `blocked` is not a failed round: clear the blocker.
+A round fails when a gate returns `fail` or an open Medium or higher finding. Count per item, across all gates, and log each one. `blocked` is not a failed round: clear the blocker. Nor is a claim check's `fail`: send the draft back.
 
 1. **First failure:** send the full list to the role whose work failed (a failing test is the developer's failure, not the tester's). *On Claude Code:* one effort level up, at most `high`.
 2. **Second failure: stop.** No third fix round. Re-read the design and find the cause: unclear spec, item too big, wrong approach or the environment. Change the brief or split the item, and tell the PM.

@@ -17,7 +17,7 @@ import sys
 
 MAX_BYTES = 1024 * 1024
 ROLES = ("developer", "tester", "reviewer", "qa", "marketer")
-NULL_COMMIT_ROLES = ("marketer", "tester", "qa")  # marketing, design read, scenario job
+NULL_COMMIT_ROLES = ("marketer", "tester", "qa")  # marketing, design read, scenario job or claim check
 CHECKED_ROLES = ("tester", "qa")  # a pass on a commit needs `checks`: what ran
 CHECK_COUNTS = ("passed", "failed", "not_run")
 RESULTS = ("pass", "fail", "blocked")
@@ -233,12 +233,12 @@ def validate(data):
     if checks is not None and check_checks(checks):
         problems.append("checks: " + check_checks(checks))
     if not problems and data["result"] == "pass":
-        if data["role"] in CHECKED_ROLES and data["commit"] is not None:
-            if checks is None or not checks["passed"]:
-                problems.append("checks: a %s pass on a commit needs at least 1 passed check; "
-                                "if nothing ran, report blocked" % data["role"])
-            elif checks["failed"]:
-                problems.append("checks: a pass is not allowed with a failed check; report fail")
+        if checks is not None and checks["failed"]:
+            problems.append("checks: a pass is not allowed with a failed check; report fail")
+        elif (data["role"] in CHECKED_ROLES and data["commit"] is not None
+              and (checks is None or not checks["passed"])):
+            problems.append("checks: a %s pass on a commit needs at least 1 passed check; "
+                            "if nothing ran, report blocked" % data["role"])
         for item in data["findings"]:
             severity, status = item["severity"], item["status"]
             if status == "open" and severity in BLOCKING:
