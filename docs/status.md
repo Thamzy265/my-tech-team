@@ -2,11 +2,18 @@
 
 ## Current state
 - Item: v0.4.0 (large). Branch: `feat/v0.4.0`, on top of `fix/less-waiting`
-- Stage: Q3 waits for the PM's choice. Design: `docs/design/v0.4.0.md`
+- Stage: closing Q3 in the checker (`fix/v0.4.0-report-checks`). Design: `docs/design/v0.4.0.md`
 - Gates: developer open (Q3) · tester pass and reviewer approve with notes at 67a64e6 · QA fail (10 of 10 criteria, Q3 open) · PM merge waiting
 - Failed rounds: tools 1, skill text 3, guard 1, whole-branch review 1, QA 2
-- Waiting for the PM: how to close Q3
-- Next: Q3, rebuild of the unpushed history, release deck, then the PM's approval
+- Waiting for the PM: nothing
+- Next: Q3 fix, all gates again, rebuild of the unpushed history, release deck, then the PM's approval
+
+## 2027-01-01 — v0.4.0 — Q3: the checker enforces it
+- Decision (PM, 2027-01-01): a tester or QA `pass` must state which checks ran and the result, and the checker refuses it otherwise. One more real run for QA on top of the one left (two in total). PM said: "yes, make the checker enforce it"
+- Changed: design note: new `checks` field in the report block
+- Gates: developer open · tester, reviewer and QA run again on the fix · PM merge waiting
+- Open findings: Q3 (medium)
+- Blockers: none
 
 ## 2027-01-01 — v0.4.0 — QA: 10 of 10 criteria, one new medium finding
 - Changed: criterion 8 passes at 67a64e6 with a real model: a normal tester job committed its tests, ran the suite on a clean tree and its report was accepted. Q2 fixed. Evidence: `docs/qa/v0.4.0.md`. 2 of the 3 approved runs used
