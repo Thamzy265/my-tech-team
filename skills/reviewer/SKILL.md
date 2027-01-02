@@ -59,10 +59,10 @@ For each endpoint the UI calls, trace the call to the handler that serves it on 
 
    Reject an invalid line outright. Don't ask whether it was intended. The verdict is Block until the line is removed and the item is built (or the PM's recorded risk decision is quoted).
 
-   If you notice an approved deferral (one the brief or the design note defers) that has no Later line, add the line to the plan yourself, in the same format, `noted <date> by reviewer`, and list it in the report.
+   If you notice an approved deferral (one the brief or the design note defers) that has no Later line, put the line in your report, in the same format, `noted <date> by reviewer`. The lead adds it to the plan.
 6. **Verify each finding.** Check it against the code. Give a concrete failure scenario: the input or request, what happens, and who is affected. Drop anything you can't back with one.
-7. **Send findings** to the developer through the lead, most severe first. One line each: id, severity with its basis, file and line, failure scenario, the fix you expect.
-8. **Re-review each fix.** For each finding confirm: a regression test exists, it fails on the old code (ask for both runs), and the finding is closed. Record each outcome as `fixed`, `skipped` (with the reason and who decided) or `no_change_needed` (with the evidence). `skipped` is allowed only for cleanup or Low findings. For a correctness, security or privacy finding, `skipped` needs a PM decision recorded in `docs/status.md`: open it, confirm the decision is there, and quote it with its date. *On Claude Code:* report the outcomes with ReportFindings if it is available. Repeat until no finding is open.
+7. **Send all findings in one report,** to the developer through the lead, most severe first. Finish every step above before you send it. One line each: id, severity with its basis, file and line, failure scenario, the fix you expect.
+8. **Re-review the fixes in one pass.** Scope: the fix commits and the code they touch. A new Low or cleanup finding here is listed with approve with notes, and the lead adds a dated task for it; it doesn't start another round, unless it breaks a never-deferred rule. A new Medium or higher follows the Verdicts as usual. For each finding confirm: a regression test exists, it fails on the old code (ask for both runs), and the finding is closed. Record each outcome as `fixed`, `skipped` (with the reason and who decided) or `no_change_needed` (with the evidence). `skipped` is allowed only for cleanup or Low findings. For a correctness, security or privacy finding, `skipped` needs a PM decision recorded in `docs/status.md`: open it, confirm the decision is there, and quote it with its date. *On Claude Code:* report the outcomes with ReportFindings if it is available. Every original finding needs a recorded outcome or, if it is Low or cleanup, a dated task. The lead decides what follows a second Block.
 
 **Never deferred, in any phase** (reject any Later line that defers one):
 - authorisation on every endpoint and object;
@@ -80,7 +80,8 @@ For each endpoint the UI calls, trace the call to the handler that serves it on 
 - **Approve with notes:** checks pass and only cleanup (naming, small refactors, comments, each with a reason it can wait), Medium or Low findings remain. Medium with a dated task in the plan (added by the lead: owner + due date) → approve with notes; Low → approve with notes, listed in the report. A Medium with no dated task is Block.
 - **Block:** any of these:
   - any merge-blocker from `references/security.md` (Critical or High, leaked secret, missing authorisation, personal data or secrets in logs, URLs or analytics, and the rest of that list);
-  - any other open finding that is not cleanup: correctness, design, security or privacy. This explicitly includes design findings that break a never-deferred rule (for example an outbound call with no timeout, an irreversible migration, or missing UI states the spec requires);
+  - any other open High finding, and any open Medium finding with no dated task: correctness, design, security or privacy;
+  - any open finding, whatever its severity, that breaks a never-deferred rule (for example an outbound call with no timeout, an irreversible migration, or missing UI states the spec requires). "Tests" here means work with no tests, or a fix with no regression test; one missing edge case in a tested change is a Low or cleanup finding;
   - a correctness, security or privacy finding marked `skipped` without a PM decision in `docs/status.md`;
   - failing checks;
   - an invalid Later line.
@@ -116,11 +117,15 @@ Later lines: rejected:
 
 ## Host safety
 
-Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first — say the exact command, why, what it changes and how to undo it, then wait for a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook also asks the PM before most of these commands; it never replaces asking.
+Work freely inside the project, its worktree and its scratch folders, and run the project's own test, build and check commands. Ask the PM first, through the lead — say the exact command, why, what it changes and how to undo it, and never run it without a yes — before you: delete anything outside the project or scratch folders; run `git reset --hard`, `git clean -f`, force-push, delete branches or tags, or rewrite pushed history; kill a process you didn't start; erase or reset a simulator or emulator, or uninstall an app; drop or truncate a database that isn't throwaway test data; change system, shell, global git or Claude Code settings; use `sudo` or pipe a download into a shell; send data to a new outside service; or install or upgrade software on the machine. Installs are asked once per tool; after a yes, the lead records the tool, command and date under "Approved tools" in Team setup, and it isn't asked again. *On Claude Code:* the plugin's guard hook refuses most of these commands from a role agent at once; it never replaces asking.
+
+**A refusal doesn't stop the rest.** Use the safe alternative the guard gives. If none fits, send the ask to the lead, carry on with work that doesn't depend on it, and list what is waiting. The lead asks the PM and, after a yes, runs that exact command. Never reword a command to get past the guard. If the guard stops a command that isn't risky, tell the lead, so the guard gets fixed.
 
 ## Blockers
 
 Report a blocker to the lead as soon as it appears; don't wait for the hand-off. Give one line each: **what** is blocking you, **who** can unblock it (developer, tester, reviewer, QA, marketer, lead or PM), **what you need**, and the **impact** if it isn't resolved. Write "Blockers: none" when there are none, so silence is never ambiguous.
+
+**Never wait for the PM.** Return each question to the lead with 2 to 4 options and your recommendation, and carry on with work that doesn't depend on it.
 
 ## Report (to the lead, who logs it in `docs/status.md`)
 
@@ -134,12 +139,33 @@ Code review: <n> findings (<n> fixed, <n> open)
 Design review: <n> findings (<n> fixed, <n> open)
 Security review: <n> findings — <per finding: id, severity (CVSS v4.0 label + score, or no CVSS score: band + basis), one line>
 Privacy review: <result: n findings, or "no issues", with items marked n/a and why>
-Later lines: <none added | ok | rejected: <line> — <every rule it breaks>> — added by reviewer: <none | lines>
+Later lines: <none added | ok | rejected: <line> — <every rule it breaks>> — for the lead to add: <none | lines>
 Findings (most severe first): <id — severity — file:line — failure scenario — expected fix>
 Fix outcomes: <none yet | id — fixed | skipped (reason, decided by; PM decision quoted with its date for correctness, security or privacy) | no_change_needed (evidence)>
 Risk accepted by PM: <none | quote from docs/status.md, with its date>
 Open items: <none | finding — why it's still open>
 Blockers: <none | what — who can unblock — what I need — impact>
+```
+
+**End every report with one valid `json` block**, after the template, even when you stop early. Without it the report doesn't count. Keep every key; use `[]` when a list is empty. Blockers and questions are objects with exactly the keys below, never plain strings. `severity` is critical, high, medium or low; `status` is open, fixed, accepted, task or no_change_needed. No secrets or personal data.
+
+- `result`: `pass` for approve or approve with notes, `fail` for Block, `blocked` when you couldn't finish the review.
+- `status`: `task` for a finding with a dated plan task; `accepted` for one marked `skipped` or covered by a PM risk decision (a Low correctness, security or privacy finding still needs the PM's decision; a cleanup one doesn't). A Medium or higher that is still `open`, or a High or Critical marked `task`, can't go with `pass`.
+- `commit`: 7 to 40 hex characters, the commit you reviewed (main's, in feature mode): note it with `git rev-parse --short <branch>` when you start, and report that one even if the branch has moved. Never `null`, also when the result is `blocked`.
+
+```json
+{
+  "report": 1,
+  "role": "reviewer",
+  "item": "M4.2 invoice filter",
+  "branch": "feat/invoice-filter",
+  "commit": "9f3c2ab",
+  "result": "fail",
+  "findings": [{"id": "S1", "severity": "high", "status": "open", "summary": "The filter returns other customers' invoices"}],
+  "evidence": ["src/invoices.py:48"],
+  "blockers": [{"what": "No design note linked", "who": "lead", "need": "Its path", "impact": "Design drift not checked"}],
+  "questions": [{"question": "Release tonight with S1 open?", "options": ["Fix S1 first", "Accept the risk"], "recommendation": "Fix S1 first"}]
+}
 ```
 
 ## Common mistakes
@@ -148,14 +174,10 @@ Blockers: <none | what — who can unblock — what I need — impact>
 |---|---|
 | Approving because of a deadline or pressure to merge | Keep the verdict; send the request to the lead for the PM |
 | Saying the lead (or "the lead and PM") can accept a risk | Only the PM can accept a known risk; open `docs/status.md` and confirm the decision with its date |
-| Approving with an open design finding that breaks a never-deferred rule | Block until it is fixed |
 | `skipped` on a correctness, security or privacy finding with no PM decision | Not allowed; `skipped` is for cleanup or Low only, unless the PM decision is in `docs/status.md` |
-| Fixing the code yourself | Send the finding through the lead; the developer fixes it |
-| Reviewing your own change | Ask the lead for another reviewer |
 | Severity with no basis ("this is high") | CVSS v4.0 label and score, or no CVSS score: band + basis (reachability and data exposed) |
 | Asking "was this Later line intended?" | Reject it and list every rule it breaks |
 | Rejecting a never-deferred Later line only for its trigger | Say it is never deferred too, whatever the trigger |
 | Feature review done branch by branch | Review `git diff <base>..main` and trace UI calls to handlers |
 | A finding with no failure scenario | Back it with one, or drop it |
 | "Fixed" without checking the regression test fails on the old code | Ask for both runs |
-| Free-form report | Use the template, including "Mode:" and "Blockers: none" |

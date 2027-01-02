@@ -1,6 +1,6 @@
 # System design for large items
 
-Checked: 2026-10-12. Check the current source when a rule decides an outcome.
+Checked: 2026-12-30. Check the current source when a rule decides an outcome.
 
 Use this for every **large** item before the developer brief. Write the result to `docs/design/<item>.md` with the template below. Write an ADR in `docs/adr/` for each decision that is hard to reverse. Sources: DDIA 2nd ed., Fundamentals of Software Architecture 2nd ed., the Google SRE books, Release It!, A Philosophy of Software Design, Building Evolutionary Architectures, DDD, Software Architecture: The Hard Parts.
 
@@ -63,6 +63,11 @@ Date: <YYYY-MM-DD> — Size: large — <why> — Phase: <MVP | Growth | Scale> �
 - Functional: <...>
 - Non-functional: <...>
 - Non-goals: <what this item will not do>
+
+## Platforms
+| Target platform | Who can run it |
+|---|---|
+| <e.g. iOS 26> | <QA (Maestro) / the PM's phone / nobody: a question for the PM before the build> |
 
 ## Top 3 qualities
 | Quality | Target | How we check it |

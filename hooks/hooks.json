@@ -1,5 +1,5 @@
 {
-  "description": "my-tech-team guard: asks the PM before risky Bash commands. It never denies.",
+  "description": "my-tech-team guard: asks the PM before risky Bash commands, and refuses them for my-tech-team agents with a safe alternative. It never allows.",
   "hooks": {
     "PreToolUse": [
       {
